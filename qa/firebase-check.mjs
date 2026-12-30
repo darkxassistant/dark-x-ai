@@ -45,6 +45,16 @@ async function documentRequest(method, token, data) {
 }
 assert.equal((await documentRequest("PATCH", login.idToken, fields)).status, 200);
 assert.equal((await documentRequest("GET", login.idToken)).status, 200);
+// A second signed-in client can read the same conversation and update it.
+const secondClient = await authRequest("signInWithPassword", { email, password, returnSecureToken: true });
+const remote = await documentRequest("GET", secondClient.idToken);
+assert.equal(remote.status, 200);
+assert.equal((await remote.json()).fields.title.stringValue, "Test");
+assert.equal((await documentRequest("PATCH", secondClient.idToken, {
+  ...fields, title: { stringValue: "Updated on second client" }
+})).status, 200);
+const refreshed = await documentRequest("GET", login.idToken);
+assert.equal((await refreshed.json()).fields.title.stringValue, "Updated on second client");
 assert.equal((await documentRequest("GET", other.idToken)).status, 403);
 assert.equal((await documentRequest("PATCH", other.idToken, fields)).status, 403);
 assert.equal((await documentRequest("GET")).status, 403);

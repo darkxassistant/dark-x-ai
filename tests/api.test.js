@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadModels, requestCompletion } from "../api.js";
+import { loadModels, requestModels, requestCompletion } from "../api.js";
 
 test("catalog includes text chat models and identifies free pricing", async () => {
   const original = globalThis.fetch;
@@ -10,7 +10,7 @@ test("catalog includes text chat models and identifies free pricing", async () =
     { id: "c", endpoints: [], architecture: { output_modalities: ["image"] } }
   ] });
   try {
-    const models = await loadModels();
+    const models = await requestModels("https://test.invalid");
     assert.deepEqual(models.map(({ id, name, free }) => ({ id, name, free })), [
       { id: "a", name: "Free", free: true }, { id: "b", name: "Paid", free: false }
     ]);
@@ -42,7 +42,8 @@ test("invalid responses produce useful errors", async () => {
   const original = globalThis.fetch;
   try {
     globalThis.fetch = async () => new Response("Unavailable", { status: 503 });
-    await assert.rejects(loadModels(), /HTTP 503/);
+    await assert.rejects(loadModels(), /Configure the staging gateway/);
+    await assert.rejects(requestModels("https://test.invalid"), /HTTP 503/);
     globalThis.fetch = async () => Response.json({ choices: [] });
     await assert.rejects(requestCompletion("https://test.invalid", "openrouter/free", []), /no text response/);
   } finally {

@@ -24,6 +24,7 @@ Authentication and Firestore for account-specific conversation history.
 5. Follow [DEPLOYMENT.md](DEPLOYMENT.md) for the release checklist.
 6. Review [DEVELOPMENT_STATUS.md](DEVELOPMENT_STATUS.md) for verification and
    remaining tasks.
+7. Follow [STAGING_SETUP.md](STAGING_SETUP.md) for isolated staging configuration.
 
 The existing production website and Worker are separate from the new gateway.
 This branch does not deploy, change production settings, or merge into main.

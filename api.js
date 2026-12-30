@@ -20,7 +20,12 @@ async function readJson(response) {
 
 // The API returns an OpenRouter-style model catalog in its data field.
 export async function loadModels(signal) {
-  const response = await fetch(base + "/api/models", { signal });
+  if (!secured && !allowLegacyApi) throw new Error("Configure the staging gateway to load models.");
+  return requestModels(base, signal);
+}
+
+export async function requestModels(endpoint, signal) {
+  const response = await fetch(endpoint + "/api/models", { signal });
   const body = await readJson(response);
   if (!Array.isArray(body.data)) throw new Error("Unexpected model catalog format.");
   return normalizeModels(body.data);

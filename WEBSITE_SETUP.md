@@ -15,8 +15,8 @@ loopback-only static server. Run `npm run build` to create `dist/` for Pages.
 
 ## Configure Firebase
 
-1. Register a web app in the Firebase project `dark-x-ai-666`, or use a separate
-   development project for testing.
+1. Register a web app in a separate staging Firebase project. Never use the
+   production project for these tests.
 2. Enable Google and Email/Password in Authentication.
 3. Add the development hostname and intended website domain to Authentication
    authorized domains.

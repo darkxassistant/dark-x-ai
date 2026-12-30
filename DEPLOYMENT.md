@@ -72,3 +72,6 @@ The new gateway, Firebase rules, and live authentication require staging
 verification. The legacy Worker remains publicly callable. Coordinate any
 replacement with the production owner and establish rollback and monitoring
 before a release. Preserve the current Pages deployment until approval.
+
+Use [STAGING_SETUP.md](STAGING_SETUP.md) for the current isolated settings and
+local runtime commands.

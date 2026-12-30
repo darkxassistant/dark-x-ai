@@ -26,6 +26,22 @@ function samplePdf() {
     headless: true
   });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  // Exercise voice controls with browser API doubles. Hardware needs a device test.
+  await page.addInitScript(() => {
+    window.SpeechRecognition = class {
+      start() {
+        queueMicrotask(() => {
+          this.onresult?.({ results: [[{ transcript: "Spoken test" }]] });
+          this.onend?.();
+        });
+      }
+      stop() { this.onend?.(); }
+    };
+    Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+      cancel() {}, speak(utterance) { window.__spoken = utterance.text; }
+    } });
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  });
   const errors = [];
   const requests = [];
   page.on("pageerror", e => errors.push(e.message));
@@ -44,9 +60,13 @@ function samplePdf() {
   });
   await page.goto("http://127.0.0.1:8080");
   await page.locator("#model option[value='paid/test']").waitFor({ state: "attached" });
+  await page.click("#dictate");
+  await page.waitForFunction(() => document.querySelector("#prompt").value === "Spoken test");
   await page.fill("#prompt", "Test message");
   await page.click("#send");
   await page.locator(".message.assistant").waitFor();
+  await page.getByRole("button", { name: "Read aloud" }).click();
+  await page.waitForFunction(() => !!window.__spoken);
   assert.equal(await page.locator(".message.assistant pre code").count(), 1);
   assert.equal(await page.locator(".message.assistant script").count(), 0);
   await page.fill("#history-search", "Test message");

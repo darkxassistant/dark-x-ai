@@ -3,13 +3,13 @@
 ## Requirements
 
 Install Android Studio, JDK 17, Android SDK Platform 35, and Build Tools 35.
-The app package is `com.darkxassistant.dxr`. Open the `android/` directory in
+The debug app package is `com.darkxassistant.dxr.staging`. Open the `android/` directory in
 Android Studio and allow Gradle to sync.
 
 ## Firebase and gateway
 
-1. Register an Android app with package `com.darkxassistant.dxr` in the intended
-   Firebase project. Register the development signing certificate SHA-1 and
+1. Register an Android app with package `com.darkxassistant.dxr.staging` in the
+   separate staging Firebase project. Register the development signing certificate SHA-1 and
    SHA-256 for Google sign-in.
 2. Enable Google and Email/Password Authentication and create Firestore.
 3. Copy the public Android app settings and the web OAuth client ID into
@@ -19,7 +19,7 @@ Android Studio and allow Gradle to sync.
 sdk.dir=C:/path/to/Android/Sdk
 DXR_FIREBASE_API_KEY=
 DXR_FIREBASE_ANDROID_APP_ID=
-DXR_FIREBASE_PROJECT_ID=dark-x-ai-666
+DXR_FIREBASE_PROJECT_ID=your-staging-project-id
 DXR_FIREBASE_WEB_CLIENT_ID=
 DXR_SECURE_API_BASE=https://your-approved-staging-gateway.workers.dev
 ```
