@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b14">
+  <meta name="description" content="DARK X AI — your multi-model AI workspace.">
+  <title>DARK X AI · Workspace</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mark" viewBox="0 0 48 48"><path d="M5 7h11l27 34H32L5 7Zm27 0h11L29 24l-6-7 9-10ZM5 41l14-17 6 7-9 10H5Z" fill="currentColor"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.5-3.5A8 8 0 1 1 20 11.5Z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Zm10-14 4 4"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4M8 14a7 7 0 1 1 8 0c-1 .7-1.5 1.7-1.5 2.5h-5c0-.8-.5-1.8-1.5-2.5Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v13"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 17 5-5 3 3 4-5 5 6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-9 0 1 14h10l1-14M10 10v8m4-8v8"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></symbol>
+  </svg>
+  <div class="app-shell">
+    <button id="scrim" class="scrim" aria-label="Close sidebar" hidden></button>
+    <aside id="sidebar" class="sidebar" aria-label="Chat sidebar">
+      <div class="brand">
+        <div class="brand-mark"><svg><use href="#i-mark"/></svg></div>
+        <div><strong>DARK X AI</strong><span>DXR WORKSPACE</span></div>
+        <button id="close-sidebar" class="icon-button mobile-only" aria-label="Close sidebar"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <button id="new-chat" class="new-chat"><svg><use href="#i-plus"/></svg> New chat</button>
+      <div class="side-heading">WORKSPACE</div>
+      <div class="workspace-item"><svg><use href="#i-grid"/></svg> AI chat <span class="active-dot"></span></div>
+      <div class="history-heading"><span class="side-heading">RECENT CHATS</span><button id="clear-history" class="icon-button" title="Clear local history" aria-label="Clear local history"><svg><use href="#i-trash"/></svg></button></div>
+      <nav id="history" class="history" aria-label="Recent chats"></nav>
+      <div class="sidebar-bottom">
+        <button id="account" class="account"><span class="avatar"><svg><use href="#i-user"/></svg></span><span class="account-text"><strong id="account-name">Guest workspace</strong><small id="account-detail">Sign in to your account</small></span></button>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="top-title"><button id="open-sidebar" class="icon-button mobile-only" aria-label="Open sidebar" aria-expanded="false"><svg><use href="#i-menu"/></svg></button><span class="top-icon"><svg><use href="#i-chat"/></svg></span><div><strong>AI Chat</strong><small>Workspace</small></div></div>
+        <div class="model-control"><svg><use href="#i-spark"/></svg><label for="model" class="sr-only">Select AI model</label><select id="model"><option value="openrouter/free">Auto · Free</option></select></div>
+      </header>
+      <div id="scroll-area" class="scroll-area">
+        <section id="welcome" class="welcome">
+          <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="hero-core"><svg><use href="#i-mark"/></svg></div></div>
+          <div class="eyebrow"><span></span> DARK X AI WORKSPACE <span></span></div>
+          <h1>What can I help you with?</h1>
+          <p class="intro">Your multi-model AI assistant for ideas, writing, and code.</p>
+          <div class="suggestions" aria-label="Prompt suggestions">
+            <button class="suggestion" data-prompt="Help me write a clean, efficient function."><span class="suggest-icon blue"><svg><use href="#i-code"/></svg></span><strong>Code assistance</strong><small>Write, debug, and explain code</small></button>
+            <button class="suggestion" data-prompt="Help me draft a clear and engaging piece of writing."><span class="suggest-icon violet"><svg><use href="#i-pen"/></svg></span><strong>Writing help</strong><small>Draft and refine your ideas</small></button>
+            <button class="suggestion" data-prompt="Brainstorm creative ideas with me for "><span class="suggest-icon violet"><svg><use href="#i-bulb"/></svg></span><strong>Brainstorm</strong><small>Explore fresh possibilities</small></button>
+            <button class="suggestion" data-prompt="Explain this topic in simple terms: "><span class="suggest-icon blue"><svg><use href="#i-book"/></svg></span><strong>Learn something</strong><small>Break down complex topics</small></button>
+          </div>
+        </section>
+        <section id="messages" class="messages" aria-label="Conversation" aria-live="polite" hidden></section>
+      </div>
+      <div class="composer-wrap">
+        <div class="composer-inner">
+          <div id="notice" class="notice" role="status" hidden></div>
+          <div id="attachment" class="attachment" hidden><img id="preview" alt="Selected image preview"><span id="attachment-name"></span><button id="remove-image" class="icon-button" aria-label="Remove image"><svg><use href="#i-close"/></svg></button></div>
+          <form id="composer" class="composer">
+            <label for="prompt" class="sr-only">Message DARK X AI</label>
+            <textarea id="prompt" rows="2" maxlength="20000" placeholder="Message DARK X AI…"></textarea>
+            <div class="composer-tools">
+              <div class="tool-left">
+                <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
+                <button id="attach-image" type="button" class="attach-button" title="Preview an image"><svg><use href="#i-image"/></svg><span>Image</span></button>
+                <span class="unsupported">PDF &amp; voice soon</span>
+              </div>
+              <button id="send" type="submit" class="send-button" aria-label="Send message"><svg><use href="#i-send"/></svg></button>
+            </div>
+          </form>
+          <p class="disclaimer">AI can make mistakes. Check important information.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+  <dialog id="auth-dialog" class="dialog">
+    <div class="dialog-head"><h2>Account</h2><button class="icon-button" data-close="auth-dialog" aria-label="Close account dialog"><svg><use href="#i-close"/></svg></button></div>
+    <p id="auth-description">Sign in with Firebase to use your account on this device.</p>
+    <p id="auth-message" class="auth-message" role="status"></p>
+    <div id="auth-controls" hidden>
+      <button id="google-login" class="secondary full">Continue with Google</button>
+      <div class="divider">or email</div>
+      <form id="email-form">
+        <label>Email<input id="email" type="email" autocomplete="email" required></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" minlength="6" required></label>
+        <button id="email-submit" class="primary full" type="submit">Sign in</button>
+      </form>
+      <div class="auth-links"><button id="toggle-mode" class="text-button">Create account</button><button id="reset-password" class="text-button">Reset password</button></div>
+    </div>
+    <button id="sign-out" class="secondary full" hidden>Sign out</button>
+  </dialog>
+  <dialog id="paid-dialog" class="dialog">
+    <div class="dialog-head"><h2>Use a paid model?</h2><button class="icon-button" data-close="paid-dialog" aria-label="Cancel"><svg><use href="#i-close"/></svg></button></div>
+    <p id="paid-description"></p><div class="dialog-actions"><button id="cancel-paid" class="secondary">Cancel</button><button id="confirm-paid" class="primary">Use model</button></div>
+  </dialog>
+</body>
+</html>
