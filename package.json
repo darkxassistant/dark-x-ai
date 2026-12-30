@@ -2,9 +2,24 @@
   "name": "dark-x-ai-website",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": ">=22.19.0"
+  },
   "type": "module",
   "scripts": {
-    "start": "node dev-server.mjs",
-    "test": "node --test"
+    "build": "node build.mjs",
+    "start": "npm run build && node dev-server.mjs",
+    "test": "node --test tests/*.test.js",
+    "test:browser": "node qa/browser-check.cjs",
+    "test:firebase": "npx --yes firebase-tools@13.29.2 emulators:exec --only auth,firestore --project demo-dxr \"node qa/firebase-check.mjs\""
+  },
+  "dependencies": {
+    "@highlightjs/cdn-assets": "11.13.0",
+    "dompurify": "3.5.2",
+    "marked": "18.4.5",
+    "pdfjs-dist": "4.10.38"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
   }
 }

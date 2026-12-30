@@ -1,8 +1,15 @@
-import { apiBase } from "./config.js";
+import { apiBase, secureApiBase, allowLegacyApi } from "./config.js";
+import { normalizeModels } from "./models.js";
+
+const base = secureApiBase || apiBase;
+export const secured = !!secureApiBase;
+export const chatAvailable = secured || allowLegacyApi;
 
 async function readJson(response) {
   if (!response.ok) {
-    throw new Error("The API returned HTTP " + response.status + ". Please try again.");
+    const error = new Error("The API returned HTTP " + response.status + ". Please try again.");
+    error.status = response.status;
+    throw error;
   }
   try {
     return await response.json();
@@ -13,28 +20,28 @@ async function readJson(response) {
 
 // The API returns an OpenRouter-style model catalog in its data field.
 export async function loadModels(signal) {
-  const response = await fetch(apiBase + "/api/models", { signal });
+  const response = await fetch(base + "/api/models", { signal });
   const body = await readJson(response);
   if (!Array.isArray(body.data)) throw new Error("Unexpected model catalog format.");
-  return body.data
-    .filter(model => model && typeof model.id === "string" &&
-      Array.isArray(model.endpoints) && model.endpoints.includes("/api/v1/chat/completions") &&
-      model.architecture?.output_modalities?.includes("text"))
-    .map(model => ({
-      id: model.id,
-      name: typeof model.name === "string" ? model.name : model.id,
-      free: model.pricing?.prompt != null && model.pricing?.completion != null &&
-        Number(model.pricing.prompt) === 0 && Number(model.pricing.completion) === 0
-    }));
+  return normalizeModels(body.data);
 }
 
 // This request shape and choices[0].message.content were verified against
 // the existing Worker. Image content and streaming have not been verified.
-export async function sendChat(model, messages, signal) {
-  const response = await fetch(apiBase + "/api/chat", {
+export async function sendCompletion(model, messages, signal, options = {}) {
+  if (!chatAvailable) throw new Error("Configure the secure gateway before sending messages.");
+  return requestCompletion(base, model, messages, signal, { ...options, secure: secured });
+}
+
+// The transport is separate so tests can exercise it without a live gateway.
+export async function requestCompletion(endpoint, model, messages, signal, options = {}) {
+  if (options.secure && !options.token) throw new Error("Sign in to use the secure gateway.");
+  const headers = { "Content-Type": "application/json" };
+  if (options.secure && options.token) headers.Authorization = "Bearer " + options.token;
+  const response = await fetch(endpoint + "/api/chat", {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ model, messages }),
+    headers,
+    body: JSON.stringify({ model, messages, ...(options.secure ? { paidConfirmed: options.paidConfirmed === true } : {}) }),
     signal
   });
   const body = await readJson(response);
@@ -42,5 +49,18 @@ export async function sendChat(model, messages, signal) {
   if (typeof content !== "string" || !content.trim()) {
     throw new Error("The API returned no text response.");
   }
-  return content;
+  return { content, model: body.model || model, fallback: body.fallback === true };
+}
+
+export async function sendChat(model, messages, signal) {
+  return (await sendCompletion(model, messages, signal)).content;
+}
+
+export async function searchWeb(query, token, signal) {
+  if (!secured || !token) throw new Error("Web search requires the secure gateway and sign-in.");
+  const response = await fetch(base + "/api/search", {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify({ query }), signal
+  });
+  return (await readJson(response)).data || [];
 }

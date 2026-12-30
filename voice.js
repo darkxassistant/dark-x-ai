@@ -1,0 +1,25 @@
+export function startDictation(onText, onEnd, onError) {
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!Recognition) throw new Error("Speech input is unavailable in this browser.");
+  const recognition = new Recognition();
+  recognition.lang = navigator.language || "en-US";
+  recognition.interimResults = false;
+  recognition.onresult = event => onText(Array.from(event.results)
+    .map(result => result[0].transcript).join(" "));
+  recognition.onerror = event => onError(event.error === "not-allowed"
+    ? "Microphone permission was denied." : "Speech input failed: " + event.error);
+  recognition.onend = onEnd;
+  recognition.start();
+  return recognition;
+}
+
+export function speak(text) {
+  if (!("speechSynthesis" in window)) throw new Error("Speech output is unavailable in this browser.");
+  window.speechSynthesis.cancel();
+  const utterance = new SpeechSynthesisUtterance(text);
+  window.speechSynthesis.speak(utterance);
+}
+
+export function stopSpeaking() {
+  window.speechSynthesis?.cancel();
+}

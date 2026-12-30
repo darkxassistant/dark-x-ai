@@ -7,6 +7,8 @@
   <meta name="description" content="DARK X AI — your multi-model AI workspace.">
   <title>DARK X AI · Workspace</title>
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vendor/highlight.css">
+  <script defer src="vendor/highlight.min.js"></script>
   <script type="module" src="app.js"></script>
 </head>
 <body>
@@ -40,6 +42,7 @@
       <div class="side-heading">WORKSPACE</div>
       <div class="workspace-item"><svg><use href="#i-grid"/></svg> AI chat <span class="active-dot"></span></div>
       <div class="history-heading"><span class="side-heading">RECENT CHATS</span><button id="clear-history" class="icon-button" title="Clear local history" aria-label="Clear local history"><svg><use href="#i-trash"/></svg></button></div>
+      <input id="history-search" class="history-search" type="search" placeholder="Search chats" aria-label="Search chat history">
       <nav id="history" class="history" aria-label="Recent chats"></nav>
       <div class="sidebar-bottom">
         <button id="account" class="account"><span class="avatar"><svg><use href="#i-user"/></svg></span><span class="account-text"><strong id="account-name">Guest workspace</strong><small id="account-detail">Sign in to your account</small></span></button>
@@ -49,6 +52,7 @@
       <header class="topbar">
         <div class="top-title"><button id="open-sidebar" class="icon-button mobile-only" aria-label="Open sidebar" aria-expanded="false"><svg><use href="#i-menu"/></svg></button><span class="top-icon"><svg><use href="#i-chat"/></svg></span><div><strong>AI Chat</strong><small>Workspace</small></div></div>
         <div class="model-control"><svg><use href="#i-spark"/></svg><label for="model" class="sr-only">Select AI model</label><select id="model"><option value="openrouter/free">Auto · Free</option></select></div>
+        <button id="settings" class="secondary" type="button">Settings</button>
       </header>
       <div id="scroll-area" class="scroll-area">
         <section id="welcome" class="welcome">
@@ -74,9 +78,10 @@
             <textarea id="prompt" rows="2" maxlength="20000" placeholder="Message DARK X AI…"></textarea>
             <div class="composer-tools">
               <div class="tool-left">
-                <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp" hidden>
-                <button id="attach-image" type="button" class="attach-button" title="Preview an image"><svg><use href="#i-image"/></svg><span>Image</span></button>
-                <span class="unsupported">PDF &amp; voice soon</span>
+                <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,.pdf" hidden>
+                <button id="attach-image" type="button" class="attach-button" title="Attach an image or PDF"><svg><use href="#i-image"/></svg><span>Attach</span></button>
+                <button id="dictate" type="button" class="attach-button">Voice input</button>
+                <button id="web-search" type="button" class="attach-button" aria-pressed="false">Web search</button>
               </div>
               <button id="send" type="submit" class="send-button" aria-label="Send message"><svg><use href="#i-send"/></svg></button>
             </div>
@@ -101,6 +106,15 @@
       <div class="auth-links"><button id="toggle-mode" class="text-button">Create account</button><button id="reset-password" class="text-button">Reset password</button></div>
     </div>
     <button id="sign-out" class="secondary full" hidden>Sign out</button>
+    <form id="profile-form" hidden><label>Display name<input id="display-name" maxlength="80" required></label><button class="secondary full">Save profile</button></form>
+  </dialog>
+  <dialog id="settings-dialog" class="dialog">
+    <div class="dialog-head"><h2>Settings</h2><button class="icon-button" data-close="settings-dialog" aria-label="Close settings"><svg><use href="#i-close"/></svg></button></div>
+    <label>Theme<select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+    <label><input id="auto-speak" type="checkbox"> Read responses aloud</label>
+    <p id="connection-info"></p>
+    <button id="retry-sync" class="secondary full" hidden>Retry history sync</button>
+    <button id="stop-speech" class="secondary full">Stop speaking</button>
   </dialog>
   <dialog id="paid-dialog" class="dialog">
     <div class="dialog-head"><h2>Use a paid model?</h2><button class="icon-button" data-close="paid-dialog" aria-label="Cancel"><svg><use href="#i-close"/></svg></button></div>

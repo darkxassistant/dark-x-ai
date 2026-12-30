@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { loadModels, sendChat } from "../api.js";
+import { loadModels, requestCompletion } from "../api.js";
 
 test("catalog includes text chat models and identifies free pricing", async () => {
   const original = globalThis.fetch;
@@ -11,9 +11,8 @@ test("catalog includes text chat models and identifies free pricing", async () =
   ] });
   try {
     const models = await loadModels();
-    assert.deepEqual(models, [
-      { id: "a", name: "Free", free: true },
-      { id: "b", name: "Paid", free: false }
+    assert.deepEqual(models.map(({ id, name, free }) => ({ id, name, free })), [
+      { id: "a", name: "Free", free: true }, { id: "b", name: "Paid", free: false }
     ]);
   } finally {
     globalThis.fetch = original;
@@ -32,7 +31,8 @@ test("chat sends the verified text request shape and reads the answer", async ()
     return Response.json({ choices: [{ message: { content: "Hi" } }] });
   };
   try {
-    assert.equal(await sendChat("openrouter/free", [{ role: "user", content: "Hello" }]), "Hi");
+    const result = await requestCompletion("https://test.invalid", "openrouter/free", [{ role: "user", content: "Hello" }]);
+    assert.equal(result.content, "Hi");
   } finally {
     globalThis.fetch = original;
   }
@@ -44,7 +44,7 @@ test("invalid responses produce useful errors", async () => {
     globalThis.fetch = async () => new Response("Unavailable", { status: 503 });
     await assert.rejects(loadModels(), /HTTP 503/);
     globalThis.fetch = async () => Response.json({ choices: [] });
-    await assert.rejects(sendChat("openrouter/free", []), /no text response/);
+    await assert.rejects(requestCompletion("https://test.invalid", "openrouter/free", []), /no text response/);
   } finally {
     globalThis.fetch = original;
   }

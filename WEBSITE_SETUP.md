@@ -1,69 +1,55 @@
-# DARK X AI website
+# Website setup
 
-A responsive, static website for the existing DXR Worker. No build step or
-provider key is required for the browser client.
+## Local development
 
-## Run locally
+Install Node.js 22.19 or newer. From the repository root, run
 
-1. Install Node.js 20 or newer.
-2. From the repository root, run `npm start`.
-3. Open `http://127.0.0.1:8080`.
-4. Run `npm test` to check the API adapter using simulated responses.
+```sh
+npm ci
+npm test
+npm start
+```
 
-The local server listens on the loopback interface only. The browser connects
-directly to the existing Worker for models and chat. Sending a message makes a
-real API request and may consume provider quota or incur charges for paid
-models. Auto uses the observed `openrouter/free` router. Paid or unknown-price
-models require confirmation in the interface.
+Open `http://127.0.0.1:8080`. The start command builds the website and runs a
+loopback-only static server. Run `npm run build` to create `dist/` for Pages.
 
-## Enable Firebase sign-in
+## Configure Firebase
 
-1. Create or select a Firebase project and register a web app.
-2. Enable Google and Email/Password in Firebase Authentication.
-3. Add the local or intended website domain to Firebase Authentication's
-   authorized domains. Use a development project while testing.
-4. Copy the public web app values into `config.js` (`apiKey`, `authDomain`,
-   `projectId`, and `appId`). Restart or refresh the website.
+1. Register a web app in the Firebase project `dark-x-ai-666`, or use a separate
+   development project for testing.
+2. Enable Google and Email/Password in Authentication.
+3. Add the development hostname and intended website domain to Authentication
+   authorized domains.
+4. Copy `.env.example` to `.env` and fill in the public web app settings from
+   Firebase Console. The project ID and auth domain must match that app.
+5. Create a Firestore database and review `firestore.rules` with the project
+   owner before applying them to the intended environment.
+6. Set `DXR_SECURE_API_BASE` to the HTTPS URL of an approved isolated gateway.
+   Rebuild after changing the configuration.
 
-The Firebase SDK is loaded from Google's CDN when configuration is present.
-The included empty values leave account sign-in disabled until configured.
-Firebase web configuration identifies the project and is intended for client
-use. Never put service-account credentials, OpenRouter keys, or other server
-secrets in these files.
+Firebase web API keys identify a client project. They are included in the
+browser build when configured. Restrict them appropriately in Google Cloud.
+Never put OpenRouter keys, service-account keys, or private credentials in
+`.env` or the browser build.
 
-## API integration and limits
+## Behavior
 
-- `GET /api/models` returned an OpenRouter-style `data` array. The selector
-  includes text chat models and groups models with zero prompt and completion
-  prices as free. Actual availability and other charges may vary.
-- `POST /api/chat` was verified with `{ model, messages }` containing text
-  messages. The client reads `choices[0].message.content`. The Auto model
-  was tested using `openrouter/free`.
-- Image selection provides a local preview only. The verified contract covers
-  text, so the website blocks sending while an image is attached.
-- PDF, voice, web search, streaming responses, and server-side chat history
-  are not integrated.
-- History is stored in browser localStorage, separately for each Firebase UID
-  and the guest workspace. It does not sync across devices. Anyone with access
-  to the browser profile can access this local data. Use the sidebar controls
-  to delete individual chats or clear the current workspace.
+- Auto Free selects `openrouter/free`. The model picker shows provider,
+  pricing classification, and image capability based on catalog metadata.
+- Chat requires the secure gateway by default. For local development only,
+  `DXR_ALLOW_LEGACY_API=true` opts into the existing unauthenticated Worker.
+  Never enable this option for a public build.
+- The secure gateway enables authenticated chat and optional web search.
+- PNG, JPEG, and WebP images are limited to 4 MB. PDFs are limited to 8 MB,
+  30 pages, and 25,000 extracted characters. Scanned PDFs require OCR, which
+  is not integrated.
+- Voice input and playback depend on browser and operating-system support.
+- Signed-in chats sync to Firestore. Local copies and queued changes remain in
+  the browser profile. Guest chats stay on the device. Images are sent for
+  the current request and are not stored in history. PDF text is stored with
+  the conversation.
+- Use the sidebar to search, rename, or delete chats. Message controls support
+  editing, copying, and regenerating. Settings include theme and speech.
 
-## Security boundary
-
-Firebase sign-in currently controls the local account experience only. The
-observed chat request succeeded without a Firebase token, and the website does
-not claim that the Worker enforces authentication. Before public use, review
-the Worker separately for verified Firebase ID tokens, authorization, rate
-limits, request limits, and cost controls. Coordinate any backend change with
-the production owner. This website does not change or deploy the Worker.
-
-## File guide
-
-- `index.html` contains the interface and accessible controls.
-- `styles.css` contains the responsive theme and layout.
-- `app.js` handles interactions, local history, and safe text rendering.
-- `api.js` contains the Worker request and response adapter.
-- `firebase-auth.js` contains Firebase authentication integration.
-- `config.js` holds public configuration and the API address.
-- `dev-server.mjs` serves the files locally. `tests/api.test.js` tests the
-  adapter without contacting production.
+The build copies only the public files listed in `build.mjs`. Keep `.env`
+local and do not commit it.

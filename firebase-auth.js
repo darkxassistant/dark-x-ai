@@ -18,6 +18,7 @@ export async function createAccountService(onChange) {
     signIn: (email, password) => authSdk.signInWithEmailAndPassword(auth, email, password),
     signUp: (email, password) => authSdk.createUserWithEmailAndPassword(auth, email, password),
     reset: email => authSdk.sendPasswordResetEmail(auth, email),
+    updateName: displayName => authSdk.updateProfile(auth.currentUser, { displayName }),
     signOut: () => authSdk.signOut(auth)
   };
 }

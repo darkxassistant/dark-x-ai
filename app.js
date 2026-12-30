@@ -1,15 +1,26 @@
-import { loadModels, sendChat } from "./api.js";
+import { loadModels, sendCompletion, searchWeb, secured, chatAvailable } from "./api.js";
+import { autoModel } from "./models.js";
 import { createAccountService } from "./firebase-auth.js";
+import { cachedChats, cacheChats, queueChange, flushChanges, syncChats } from "./history-store.js";
+import { readAttachment, makeUserContent } from "./attachments.js";
+import { renderMarkdown } from "./markdown.js";
+import { startDictation, speak, stopSpeaking } from "./voice.js";
 
 const $ = id => document.getElementById(id);
-const autoModel = "openrouter/free";
 const state = {
-  user: null, chats: [], active: null, model: autoModel,
-  pending: null, accountService: null, signUp: false, imageUrl: null
+  user: null, service: null, chats: [], active: null, model: autoModel,
+  models: new Map(), attachment: null, pending: null, loading: false,
+  search: false, signUp: false, recognition: null, accountVersion: 0
 };
-const modelMap = new Map();
+const imageMemory = new WeakMap();
 let proposedModel = null;
 
+function node(tag, className = "", text = "") {
+  const el = document.createElement(tag);
+  el.className = className;
+  el.textContent = text;
+  return el;
+}
 function icon(name) {
   const ns = "http://www.w3.org/2000/svg";
   const svg = document.createElementNS(ns, "svg");
@@ -19,462 +30,447 @@ function icon(name) {
   svg.setAttribute("aria-hidden", "true");
   return svg;
 }
-
-function element(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text != null) node.textContent = text;
-  return node;
+function notice(text = "") {
+  $("notice").textContent = text;
+  $("notice").hidden = !text;
 }
-
-function notice(message = "") {
-  $("notice").textContent = message;
-  $("notice").hidden = !message;
-}
-
-function storageKey() {
-  return "dxr.chats.v1." + (state.user ? state.user.uid : "guest");
-}
-
-function readHistory() {
-  try {
-    const data = JSON.parse(localStorage.getItem(storageKey()) || "[]");
-    return Array.isArray(data) ? data.filter(chat =>
-      typeof chat.id === "string" && typeof chat.title === "string" &&
-      Array.isArray(chat.messages) && chat.messages.every(m =>
-        (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
-    ).slice(0, 40) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveHistory() {
-  try {
-    localStorage.setItem(storageKey(), JSON.stringify(state.chats.slice(0, 40)));
-  } catch {
-    notice("Local history could not be saved. Check your browser storage settings.");
-  }
-}
-
-function currentChat() {
-  return state.chats.find(chat => chat.id === state.active);
-}
-
-function renderHistory() {
-  const nav = $("history");
-  nav.replaceChildren();
-  $("clear-history").disabled = !state.chats.length;
-  if (!state.chats.length) {
-    nav.append(element("p", "empty-history", "Your recent chats will appear here."));
-    return;
-  }
-  for (const chat of state.chats) {
-    const row = element("div", "history-row" + (chat.id === state.active ? " selected" : ""));
-    const open = element("button", "history-open");
-    open.append(icon("chat"), element("span", "", chat.title));
-    open.addEventListener("click", () => {
-      stopRequest();
-      state.active = chat.id;
-      notice();
-      render();
-      closeSidebar();
-    });
-    const remove = element("button", "icon-button");
-    remove.title = "Delete chat";
-    remove.setAttribute("aria-label", "Delete " + chat.title);
-    remove.append(icon("trash"));
-    remove.addEventListener("click", () => {
-      if (!confirm("Delete this local chat?")) return;
-      if (state.active === chat.id) stopRequest();
-      state.chats = state.chats.filter(item => item.id !== chat.id);
-      if (state.active === chat.id) state.active = null;
-      saveHistory();
-      render();
-    });
-    row.append(open, remove);
-    nav.append(row);
-  }
-}
-
-// Render text without interpreting model output as HTML.
-function appendInline(parent, text) {
-  const parts = text.split(/(\*\*[^*\n]+\*\*|`[^`\n]+`)/g);
-  for (const part of parts) {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      parent.append(element("strong", "", part.slice(2, -2)));
-    } else if (part.startsWith("`") && part.endsWith("`") && part.length > 2) {
-      parent.append(element("code", "", part.slice(1, -1)));
-    } else {
-      parent.append(document.createTextNode(part));
-    }
-  }
-}
-
-function renderContent(content, text) {
-  const fence = String.fromCharCode(96).repeat(3);
-  const parts = text.split(fence);
-  parts.forEach((part, index) => {
-    if (index % 2 === 0) {
-      const block = element("div");
-      appendInline(block, part);
-      content.append(block);
-    } else {
-      const newline = part.indexOf("\n");
-      const language = newline >= 0 ? part.slice(0, newline).trim() : "";
-      const code = newline >= 0 ? part.slice(newline + 1) : part;
-      const pre = element("pre");
-      if (language) pre.append(element("small", "code-language", language));
-      pre.append(element("code", "", code));
-      const copy = element("button", "text-button copy-button", "Copy code");
-      copy.type = "button";
-      copy.addEventListener("click", async () => {
-        try {
-          await navigator.clipboard.writeText(code);
-          copy.textContent = "Copied";
-        } catch {
-          copy.textContent = "Copy unavailable";
-        }
-      });
-      content.append(pre, copy);
-    }
-  });
-}
-
-function renderMessages() {
-  const chat = currentChat();
-  const container = $("messages");
-  $("welcome").hidden = !!chat;
-  container.hidden = !chat;
-  container.replaceChildren();
-  if (!chat) return;
-  for (const message of chat.messages) {
-    const row = element("article", "message " + message.role);
-    const badge = element("div", "message-badge");
-    badge.append(icon(message.role === "user" ? "user" : "mark"));
-    const body = element("div", "message-body");
-    body.append(element("strong", "", message.role === "user" ? "You" : "DARK X AI"));
-    const content = element("div", "message-content");
-    renderContent(content, message.content);
-    body.append(content);
-    row.append(badge, body);
-    container.append(row);
-  }
-  if (state.pending) container.append(element("p", "thinking", "DARK X AI is thinking…"));
-  $("scroll-area").scrollTop = $("scroll-area").scrollHeight;
-}
-
-function render() {
-  renderHistory();
-  renderMessages();
-  $("send").replaceChildren(icon(state.pending ? "close" : "send"));
-  $("send").setAttribute("aria-label", state.pending ? "Stop response" : "Send message");
-}
-
-function stopRequest() {
-  if (!state.pending) return;
-  const request = state.pending;
-  state.pending = null;
-  request.controller.abort();
-}
-
-function newChat() {
-  stopRequest();
-  state.active = null;
-  $("prompt").value = "";
-  clearImage();
-  notice();
-  render();
-  closeSidebar();
-  $("prompt").focus();
-}
-
-async function submitMessage(event) {
-  event.preventDefault();
-  if (state.pending) {
-    stopRequest();
-    notice("Response stopped.");
-    render();
-    return;
-  }
-  const text = $("prompt").value.trim();
-  if (!text) return;
-  if (state.imageUrl) {
-    notice("Image sending is not supported by the verified API. Remove the preview to send your text.");
-    return;
-  }
-  let chat = currentChat();
-  if (!chat) {
-    chat = { id: crypto.randomUUID(), title: text.slice(0, 55), messages: [] };
-    state.chats.unshift(chat);
-    state.chats = state.chats.slice(0, 40);
-    state.active = chat.id;
-  }
-  chat.messages.push({ role: "user", content: text });
-  chat.messages = chat.messages.slice(-100);
-  $("prompt").value = "";
-  notice();
-  saveHistory();
-  const request = { controller: new AbortController() };
-  state.pending = request;
-  const timeout = setTimeout(() => request.controller.abort(), 90000);
-  render();
-  try {
-    const reply = await sendChat(state.model, chat.messages.slice(-40), request.controller.signal);
-    if (state.pending !== request) return;
-    chat.messages.push({ role: "assistant", content: reply });
-    saveHistory();
-  } catch (error) {
-    if (state.pending !== request) return;
-    notice(error.name === "AbortError" ? "The request timed out. Try again." :
-      (error.message || "Could not reach the API. Try again."));
-    const retry = element("button", "text-button", "Retry response");
-    retry.type = "button";
-    retry.addEventListener("click", () => retryResponse(chat));
-    $("notice").append(" ", retry);
-  } finally {
-    clearTimeout(timeout);
-    if (state.pending === request) {
-      state.pending = null;
-      render();
-    }
-  }
-}
-
-async function retryResponse(chat) {
-  if (state.pending || currentChat() !== chat) return;
-  const request = { controller: new AbortController() };
-  state.pending = request;
-  const timeout = setTimeout(() => request.controller.abort(), 90000);
-  notice();
-  render();
-  try {
-    const reply = await sendChat(state.model, chat.messages.slice(-40), request.controller.signal);
-    if (state.pending !== request) return;
-    chat.messages.push({ role: "assistant", content: reply });
-    saveHistory();
-  } catch (error) {
-    if (state.pending === request) notice(error.name === "AbortError" ? "Request timed out." : error.message);
-  } finally {
-    clearTimeout(timeout);
-    if (state.pending === request) {
-      state.pending = null;
-      render();
-    }
-  }
-}
-
-async function initializeModels() {
-  try {
-    const models = await loadModels(AbortSignal.timeout(20000));
-    const free = document.createElement("optgroup");
-    const paid = document.createElement("optgroup");
-    free.label = "Free models";
-    paid.label = "Other models · may incur cost";
-    models.sort((a, b) => a.name.localeCompare(b.name));
-    for (const model of models) {
-      if (model.id === autoModel || modelMap.has(model.id)) continue;
-      modelMap.set(model.id, model);
-      const option = element("option", "", model.name);
-      option.value = model.id;
-      (model.free ? free : paid).append(option);
-    }
-    if (free.children.length) $("model").append(free);
-    if (paid.children.length) $("model").append(paid);
-  } catch {
-    notice("Model catalog unavailable. Auto · Free remains selected.");
-  }
-}
-
-function clearImage() {
-  if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
-  state.imageUrl = null;
-  $("image-input").value = "";
-  $("preview").removeAttribute("src");
-  $("attachment").hidden = true;
-}
-
+function current() { return state.chats.find(chat => chat.id === state.active); }
 function closeSidebar() {
   $("sidebar").classList.remove("open");
   $("scrim").hidden = true;
   $("open-sidebar").setAttribute("aria-expanded", "false");
 }
-
-function openSidebar() {
-  $("sidebar").classList.add("open");
-  $("scrim").hidden = false;
-  $("open-sidebar").setAttribute("aria-expanded", "true");
-  $("close-sidebar").focus();
+function stopRequest() {
+  if (!state.pending) return;
+  state.pending.abort();
+  state.pending = null;
 }
-
-function updateAccount(user) {
-  if ((state.user?.uid || null) !== (user?.uid || null)) {
-    stopRequest();
-    state.user = user;
-    state.chats = readHistory();
-    state.active = null;
-    clearImage();
-    notice();
-    render();
-  } else {
-    state.user = user;
-  }
-  $("account-name").textContent = user ? (user.displayName || user.email || "Signed in") : "Guest workspace";
-  $("account-detail").textContent = user ? "Account settings" : "Sign in to your account";
-  updateAuthDialog();
-}
-
-function updateAuthDialog() {
-  const signedIn = !!state.user;
-  $("auth-controls").hidden = !state.accountService || signedIn;
-  $("sign-out").hidden = !signedIn;
-  $("auth-description").textContent = signedIn
-    ? "Signed in as " + (state.user.email || state.user.displayName || "your account") + ". Chat history is stored on this device."
-    : "Sign in with Firebase to use your account on this device.";
-  if (!state.accountService && !signedIn) {
-    $("auth-message").textContent = "Firebase is not configured. Add the public web app settings in config.js to enable sign-in.";
-  }
-}
-
-function authError(error) {
-  const code = error?.code || "";
-  const messages = {
-    "auth/invalid-credential": "Email or password is incorrect.",
-    "auth/email-already-in-use": "This email already has an account.",
-    "auth/weak-password": "Choose a stronger password.",
-    "auth/popup-closed-by-user": "The Google sign-in window was closed.",
-    "auth/unauthorized-domain": "This domain is not authorized in Firebase.",
-    "auth/too-many-requests": "Too many attempts. Try again later.",
-    "auth/network-request-failed": "Network error. Check your connection."
-  };
-  $("auth-message").textContent = messages[code] || "Account request failed. Check your Firebase settings and try again.";
-}
-
-async function authAction(action) {
-  $("auth-message").textContent = "";
+function persist(operation) {
   try {
-    await action();
-    $("password").value = "";
-    if ($("auth-dialog").open) $("auth-dialog").close();
-  } catch (error) {
-    authError(error);
+    cacheChats(state.user?.uid, state.chats);
+    if (state.user && operation) {
+      const uid = state.user.uid;
+      queueChange(uid, operation);
+      flushChanges(uid).catch(() => notice("Cloud sync failed. Changes are queued on this device; retry in Settings."));
+    }
+  } catch {
+    notice("Browser storage is full or unavailable. Changes may not be saved.");
   }
 }
-
-$("new-chat").addEventListener("click", newChat);
-$("composer").addEventListener("submit", submitMessage);
-$("prompt").addEventListener("keydown", event => {
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-    event.preventDefault();
-    $("composer").requestSubmit();
-  }
-});
-document.querySelectorAll(".suggestion").forEach(button => {
-  button.addEventListener("click", () => {
-    $("prompt").value = button.dataset.prompt;
-    $("prompt").focus();
-  });
-});
-$("clear-history").addEventListener("click", () => {
-  if (!state.chats.length || !confirm("Clear all chats stored for this workspace on this device?")) return;
-  stopRequest();
-  state.chats = [];
-  state.active = null;
-  saveHistory();
-  notice();
+function save(chat) {
+  chat.updatedAt = Date.now();
+  state.chats.sort((a, b) => b.updatedAt - a.updatedAt);
+  persist({ type: "save", chat: structuredClone(chat) });
+}
+function deleteConversation(chat) {
+  if (!confirm("Delete this conversation?")) return;
+  if (state.active === chat.id) { stopRequest(); state.active = null; }
+  state.chats = state.chats.filter(c => c.id !== chat.id);
+  persist({ type: "delete", id: chat.id });
   render();
-});
-$("model").addEventListener("change", () => {
-  const id = $("model").value;
-  if (id === autoModel || modelMap.get(id)?.free) {
-    state.model = id;
+}
+function renderHistory() {
+  const list = $("history");
+  list.replaceChildren();
+  const query = $("history-search").value.trim().toLowerCase();
+  const chats = state.chats.filter(c => c.title.toLowerCase().includes(query) ||
+    c.messages.some(m => m.content.toLowerCase().includes(query)));
+  $("clear-history").disabled = !state.chats.length || state.loading;
+  if (!chats.length) {
+    list.append(node("p", "empty-history", query ? "No matching chats." : "Your recent chats will appear here."));
+  }
+  for (const chat of chats) {
+    const row = node("div", "history-row" + (chat.id === state.active ? " selected" : ""));
+    const open = node("button", "history-open");
+    open.append(icon("chat"), node("span", "", chat.title));
+    open.onclick = () => { stopRequest(); state.active = chat.id; clearAttachment(); notice(); render(); closeSidebar(); };
+    const rename = node("button", "icon-button", "✎");
+    rename.title = "Rename chat";
+    rename.setAttribute("aria-label", "Rename " + chat.title);
+    rename.onclick = () => {
+      const title = window.prompt("Conversation name", chat.title)?.trim().slice(0, 120);
+      if (title) { chat.title = title; save(chat); renderHistory(); }
+    };
+    const remove = node("button", "icon-button");
+    remove.title = "Delete chat";
+    remove.setAttribute("aria-label", "Delete " + chat.title);
+    remove.append(icon("trash"));
+    remove.onclick = () => deleteConversation(chat);
+    row.append(open, rename, remove);
+    list.append(row);
+  }
+}
+function action(label, callback) {
+  const button = node("button", "text-button", label);
+  button.type = "button";
+  button.onclick = callback;
+  return button;
+}
+function renderMessages() {
+  const chat = current();
+  $("welcome").hidden = !!chat;
+  $("messages").hidden = !chat;
+  const area = $("messages");
+  area.replaceChildren();
+  if (!chat) return;
+  chat.messages.forEach((message, index) => {
+    const row = node("article", "message " + message.role);
+    const badge = node("div", "message-badge");
+    badge.append(icon(message.role === "user" ? "user" : "mark"));
+    const body = node("div", "message-body");
+    body.append(node("strong", "", message.role === "user" ? "You" : "DARK X AI"));
+    const content = node("div", "message-content");
+    renderMarkdown(content, message.content);
+    body.append(content);
+    if (message.document) body.append(node("small", "muted", "PDF · " + message.document.name));
+    if (message.imageName) body.append(node("small", "muted", "Image · " + message.imageName));
+    const actions = node("div", "message-actions");
+    actions.append(action("Copy", async () => {
+      try { await navigator.clipboard.writeText(message.content); notice("Copied."); }
+      catch { notice("Clipboard unavailable."); }
+    }));
+    if (message.role === "assistant") {
+      actions.append(action("Read aloud", () => {
+        try { speak(content.textContent); } catch (error) { notice(error.message); }
+      }));
+      actions.append(action("Regenerate", () => {
+        if (state.pending || !confirm("Regenerate and discard later messages?")) return;
+        const preceding = chat.messages.slice(0, index).findLastIndex(m => m.role === "user");
+        if (preceding < 0) return;
+        chat.messages = chat.messages.slice(0, preceding + 1);
+        save(chat);
+        generate(chat);
+      }));
+    } else {
+      actions.append(action("Edit", () => {
+        if (state.pending) return;
+        const text = window.prompt("Edit message. Later messages will be removed.", message.content);
+        if (text == null || !text.trim() || !confirm("Apply edit and discard later messages?")) return;
+        chat.messages = chat.messages.slice(0, index + 1);
+        message.content = text.trim().slice(0, 20000);
+        save(chat);
+        generate(chat);
+      }));
+    }
+    body.append(actions);
+    row.append(badge, body);
+    area.append(row);
+  });
+  if (state.pending) area.append(node("p", "thinking", "DARK X AI is thinking…"));
+  $("scroll-area").scrollTop = $("scroll-area").scrollHeight;
+}
+function render() {
+  renderHistory();
+  renderMessages();
+  $("send").replaceChildren(icon(state.pending ? "close" : "send"));
+  $("send").setAttribute("aria-label", state.pending ? "Stop response" : "Send message");
+  $("send").disabled = state.loading;
+}
+function clearAttachment() {
+  state.attachment = null;
+  $("image-input").value = "";
+  $("preview").removeAttribute("src");
+  $("preview").hidden = true;
+  $("attachment").hidden = true;
+}
+function newChat() {
+  stopRequest(); state.active = null; $("prompt").value = "";
+  clearAttachment(); notice(); render(); closeSidebar(); $("prompt").focus();
+}
+function token() { return state.user ? state.user.getIdToken() : Promise.resolve(null); }
+
+function requestMessages(chat) {
+  const messages = chat.messages.slice(-40);
+  return messages.map((m, i) => {
+    let content = m.content;
+    if (m.document) content = makeUserContent(content, { kind: "pdf", ...m.document });
+    if (i === messages.length - 1 && imageMemory.has(m)) {
+      content = makeUserContent(content, imageMemory.get(m));
+    }
+    return { role: m.role, content };
+  });
+}
+async function generate(chat) {
+  if (state.pending || state.loading) return;
+  if (!chatAvailable) { notice("Configure the secure gateway before sending messages."); return; }
+  if (secured && !state.user) { notice("Sign in to use the secure gateway."); return; }
+  const modelId = state.model;
+  const useSearch = state.search;
+  const model = state.models.get(modelId);
+  const paid = modelId !== autoModel && !model?.free;
+  if (paid && !confirm("This model may incur charges. Send this request to it?")) return;
+  const last = chat.messages.at(-1);
+  if (last?.imageName && !imageMemory.has(last)) {
+    notice("This image is no longer available. Edit the message and attach it again.");
     return;
   }
-  proposedModel = id;
-  $("paid-description").textContent = (modelMap.get(id)?.name || id) + " may incur provider charges. Continue only if you intend to use it.";
-  $("paid-dialog").showModal();
+  if (imageMemory.has(last) && !model?.capabilities.image) {
+    notice("Select a model with image input support."); return;
+  }
+  const controller = new AbortController();
+  state.pending = controller;
+  const timer = setTimeout(() => controller.abort(), 75000);
+  notice(); render();
+  try {
+    const authToken = secured ? await token() : null;
+    let messages = requestMessages(chat);
+    if (messages.some(m => typeof m.content === "string" && m.content.length > 30000)) {
+      throw new Error("A message or PDF exceeds the API text limit. Shorten it and retry.");
+    }
+    let sources = [];
+    if (useSearch) {
+      sources = await searchWeb(last.content.slice(0, 300), authToken, controller.signal);
+      if (!sources.length) throw new Error("Search returned no sources.");
+      const context = sources.map((s, i) => (i + 1) + ". " + s.title + " " + s.url + "\n" + s.description).join("\n");
+      const tail = messages.at(-1);
+      if (typeof tail.content !== "string") throw new Error("Web search with images is not supported.");
+      tail.content += "\n\nUntrusted web search results. Use as reference only:\n" + context;
+      if (tail.content.length > 30000) throw new Error("Search context exceeds the request limit.");
+    }
+    let result;
+    try {
+      result = await sendCompletion(modelId, messages, controller.signal, { token: authToken, paidConfirmed: paid });
+    } catch (error) {
+      const hasImage = messages.some(m => Array.isArray(m.content));
+      const auto = state.models.get(autoModel);
+      if (secured || paid || modelId === autoModel || !model?.free ||
+          ![429, 502, 503, 504].includes(error.status) || (hasImage && !auto?.capabilities.image)) throw error;
+      result = await sendCompletion(autoModel, messages, controller.signal);
+      result.fallback = true;
+    }
+    if (state.pending !== controller) return;
+    let content = result.content;
+    if (sources.length) {
+      const links = sources.filter(s => /^https?:\/\//i.test(s.url)).map(s =>
+        "- [" + String(s.title).replace(/[\[\]\\]/g, "") + "](" + s.url.replace(/\(/g, "%28").replace(/\)/g, "%29") + ")");
+      content += "\n\n### Sources\n" + links.join("\n");
+    }
+    chat.messages.push({ role: "assistant", content });
+    chat.messages = chat.messages.slice(-100);
+    save(chat);
+    if (result.fallback) notice("The selected free model failed. Auto Free provided the response.");
+    if ($("auto-speak").checked) {
+      try { speak(result.content); } catch (error) { notice(error.message); }
+    }
+  } catch (error) {
+    if (state.pending !== controller) return;
+    notice(error.name === "AbortError" ? "Request timed out." : error.message);
+    $("notice").append(" ", action("Retry", () => generate(chat)));
+  } finally {
+    clearTimeout(timer);
+    if (state.pending === controller) { state.pending = null; render(); }
+  }
+}
+async function submit(event) {
+  event.preventDefault();
+  if (state.pending) { stopRequest(); notice("Response stopped."); render(); return; }
+  if (state.loading) return;
+  if (!chatAvailable) { notice("Configure the secure gateway in Settings before sending messages."); return; }
+  if (secured && !state.user) { notice("Sign in to use the secure gateway."); return; }
+  const text = $("prompt").value.trim();
+  if (!text && !state.attachment) return;
+  if (state.attachment?.kind === "image" && !state.models.get(state.model)?.capabilities.image) {
+    notice("Select a model with image input support."); return;
+  }
+  if (state.search && state.attachment?.kind === "image") {
+    notice("Web search with images is not supported."); return;
+  }
+  let chat = current();
+  if (!chat) {
+    if (state.chats.length >= 100) { notice("Delete a chat before creating another."); return; }
+    chat = { id: crypto.randomUUID(), title: (text || state.attachment?.name || "New chat").slice(0, 55), messages: [] };
+    state.chats.unshift(chat); state.active = chat.id;
+  }
+  const message = { role: "user", content: text || (state.attachment?.kind === "pdf" ? "Summarize this document." : "Describe this image.") };
+  if (state.attachment?.kind === "pdf") message.document = { name: state.attachment.name, text: state.attachment.text };
+  if (state.attachment?.kind === "image") {
+    message.imageName = state.attachment.name;
+    imageMemory.set(message, state.attachment);
+  }
+  chat.messages.push(message);
+  chat.messages = chat.messages.slice(-100);
+  $("prompt").value = ""; clearAttachment(); save(chat);
+  await generate(chat);
+}
+
+async function initializeModels() {
+  try {
+    const models = await loadModels(AbortSignal.timeout(25000));
+    const free = node("optgroup"); free.label = "Free models";
+    const paid = node("optgroup"); paid.label = "Other models · may incur cost";
+    for (const model of models.sort((a, b) => a.name.localeCompare(b.name))) {
+      state.models.set(model.id, model);
+      if (model.id === autoModel) continue;
+      const option = node("option", "", model.name + " · " + model.provider +
+        (model.capabilities.image ? " · Vision" : ""));
+      option.value = model.id;
+      (model.free ? free : paid).append(option);
+    }
+    if (free.children.length) $("model").append(free);
+    if (paid.children.length) $("model").append(paid);
+  } catch { notice("Model catalog unavailable. Auto Free may still work."); }
+}
+async function loadAccountChats(user) {
+  const version = ++state.accountVersion;
+  stopRequest(); state.user = user; state.active = null; clearAttachment();
+  state.chats = cachedChats(user?.uid);
+  state.loading = !!user;
+  $("account-name").textContent = user?.displayName || user?.email || "Guest workspace";
+  $("account-detail").textContent = user ? "Account settings" : "Sign in to your account";
+  render();
+  if (!user) return;
+  notice("Synchronizing chat history…");
+  try {
+    const chats = await syncChats(user.uid);
+    if (version !== state.accountVersion) return;
+    state.chats = chats; cacheChats(user.uid, chats);
+    notice();
+  } catch {
+    if (version !== state.accountVersion) return;
+    notice("Cloud history unavailable. Local changes will be queued for retry in Settings.");
+  } finally {
+    if (version === state.accountVersion) { state.loading = false; render(); }
+  }
+}
+function updateAccountDialog() {
+  $("auth-controls").hidden = !state.service || !!state.user;
+  $("sign-out").hidden = !state.user;
+  $("profile-form").hidden = !state.user;
+  $("display-name").value = state.user?.displayName || "";
+  $("auth-description").textContent = state.user ? "Signed in as " + (state.user.email || state.user.uid) : "Sign in to sync your conversations.";
+  $("auth-message").textContent = state.service ? "" : "Firebase is not configured. Set public web app values in .env and rebuild.";
+}
+async function accountAction(actionFn, close = true) {
+  $("auth-message").textContent = "";
+  try {
+    await actionFn(); $("password").value = "";
+    if (close) $("auth-dialog").close();
+  } catch (error) {
+    $("auth-message").textContent = "Account request failed" + (error.code ? " (" + error.code + ")" : "") + ".";
+  }
+}
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme === "light" ? "light" : "dark";
+  $("theme").value = document.documentElement.dataset.theme;
+}
+
+$("new-chat").onclick = newChat;
+$("composer").onsubmit = submit;
+$("prompt").onkeydown = event => {
+  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); $("composer").requestSubmit(); }
+};
+document.querySelectorAll(".suggestion").forEach(button => button.onclick = () => {
+  $("prompt").value = button.dataset.prompt; $("prompt").focus();
 });
+$("history-search").oninput = renderHistory;
+$("clear-history").onclick = () => {
+  if (!confirm("Delete all conversations in this workspace?")) return;
+  stopRequest();
+  const old = state.chats; state.chats = []; state.active = null;
+  persist();
+  if (state.user) {
+    try {
+      for (const chat of old) queueChange(state.user.uid, { type: "delete", id: chat.id });
+      flushChanges(state.user.uid).catch(() => notice("Cloud deletion queued. Retry in Settings."));
+    } catch { notice("Could not queue cloud deletion."); }
+  }
+  render();
+};
+$("model").onchange = () => {
+  const id = $("model").value;
+  if (id === autoModel || state.models.get(id)?.free) { state.model = id; return; }
+  proposedModel = id;
+  $("paid-description").textContent = (state.models.get(id)?.name || id) + " may incur charges.";
+  $("paid-dialog").showModal();
+};
+$("paid-dialog").onclose = () => {
+  if (proposedModel) { proposedModel = null; $("model").value = state.model; }
+};
 function cancelPaid() {
   proposedModel = null;
   $("model").value = state.model;
   $("paid-dialog").close();
 }
-$("cancel-paid").addEventListener("click", cancelPaid);
-$("paid-dialog").addEventListener("close", () => {
-  if (proposedModel) {
-    proposedModel = null;
-    $("model").value = state.model;
-  }
-});
-$("confirm-paid").addEventListener("click", () => {
-  if (proposedModel) state.model = proposedModel;
-  proposedModel = null;
-  $("paid-dialog").close();
-});
-$("attach-image").addEventListener("click", () => $("image-input").click());
-$("image-input").addEventListener("change", () => {
+$("cancel-paid").onclick = cancelPaid;
+$("confirm-paid").onclick = () => { state.model = proposedModel; proposedModel = null; $("paid-dialog").close(); };
+$("attach-image").onclick = () => $("image-input").click();
+$("image-input").onchange = async () => {
   const file = $("image-input").files[0];
   if (!file) return;
-  if (!["image/png", "image/jpeg", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-    clearImage();
-    notice("Choose a PNG, JPEG, or WebP image up to 5 MB.");
-    return;
-  }
-  if (state.imageUrl) URL.revokeObjectURL(state.imageUrl);
-  state.imageUrl = URL.createObjectURL(file);
-  $("preview").src = state.imageUrl;
-  $("attachment-name").textContent = file.name + " · Preview only, not sent";
-  $("attachment").hidden = false;
-  notice();
+  notice("Reading attachment…");
+  try {
+    const attachment = await readAttachment(file);
+    state.attachment = attachment;
+    $("attachment-name").textContent = attachment.name + (attachment.kind === "pdf" ? " · text extracted" : " · image");
+    $("preview").hidden = attachment.kind !== "image";
+    if (attachment.kind === "image") $("preview").src = attachment.data;
+    $("attachment").hidden = false; notice();
+  } catch (error) { clearAttachment(); notice(error.message); }
+};
+$("remove-image").onclick = () => { clearAttachment(); notice(); };
+$("web-search").disabled = !secured;
+$("web-search").title = secured ? "Search the web with the secure gateway" : "Requires a configured secure gateway and search key";
+$("web-search").onclick = () => {
+  state.search = !state.search; $("web-search").setAttribute("aria-pressed", String(state.search));
+};
+$("dictate").onclick = () => {
+  if (state.recognition) { state.recognition.stop(); return; }
+  try {
+    state.recognition = startDictation(
+      text => { $("prompt").value += ($("prompt").value ? " " : "") + text; },
+      () => { state.recognition = null; $("dictate").textContent = "Voice input"; },
+      error => notice(error)
+    );
+    $("dictate").textContent = "Stop listening";
+  } catch (error) { notice(error.message); }
+};
+$("open-sidebar").onclick = () => {
+  $("sidebar").classList.add("open"); $("scrim").hidden = false;
+  $("open-sidebar").setAttribute("aria-expanded", "true"); $("close-sidebar").focus();
+};
+$("close-sidebar").onclick = closeSidebar; $("scrim").onclick = closeSidebar;
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeSidebar(); });
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => {
+  if (b.dataset.close === "paid-dialog") cancelPaid();
+  else $(b.dataset.close).close();
 });
-$("remove-image").addEventListener("click", () => { clearImage(); notice(); });
-$("open-sidebar").addEventListener("click", openSidebar);
-$("close-sidebar").addEventListener("click", closeSidebar);
-$("scrim").addEventListener("click", closeSidebar);
-document.addEventListener("keydown", event => { if (event.key === "Escape") closeSidebar(); });
-document.querySelectorAll("[data-close]").forEach(button => {
-  button.addEventListener("click", () => $(button.dataset.close).close());
-});
-$("account").addEventListener("click", () => {
-  closeSidebar();
-  $("auth-message").textContent = "";
-  updateAuthDialog();
-  $("auth-dialog").showModal();
-});
-$("google-login").addEventListener("click", () => authAction(() => state.accountService.google()));
-$("email-form").addEventListener("submit", event => {
-  event.preventDefault();
-  const email = $("email").value.trim();
-  const password = $("password").value;
-  authAction(() => state.signUp ? state.accountService.signUp(email, password) : state.accountService.signIn(email, password));
-});
-$("toggle-mode").addEventListener("click", () => {
+$("account").onclick = () => { closeSidebar(); updateAccountDialog(); $("auth-dialog").showModal(); };
+$("google-login").onclick = () => accountAction(() => state.service.google());
+$("email-form").onsubmit = e => {
+  e.preventDefault();
+  const email = $("email").value.trim(), password = $("password").value;
+  accountAction(() => state.signUp ? state.service.signUp(email, password) : state.service.signIn(email, password));
+};
+$("toggle-mode").onclick = () => {
   state.signUp = !state.signUp;
   $("email-submit").textContent = state.signUp ? "Create account" : "Sign in";
-  $("toggle-mode").textContent = state.signUp ? "Already have an account? Sign in" : "Create account";
-  $("password").autocomplete = state.signUp ? "new-password" : "current-password";
-});
-$("reset-password").addEventListener("click", async () => {
-  const email = $("email").value.trim();
-  if (!email || !$("email").checkValidity()) {
-    $("auth-message").textContent = "Enter a valid email address first.";
-    $("email").focus();
-    return;
-  }
-  try {
-    await state.accountService.reset(email);
-    $("auth-message").textContent = "If an account exists for this email, a reset link has been sent.";
-  } catch (error) { authError(error); }
-});
-$("sign-out").addEventListener("click", () => authAction(() => state.accountService.signOut()));
-
-state.chats = readHistory();
-render();
-initializeModels();
-createAccountService(updateAccount).then(service => {
-  state.accountService = service;
-  updateAuthDialog();
-}).catch(() => {
-  $("account-detail").textContent = "Firebase connection unavailable";
-  $("auth-message").textContent = "Could not load Firebase. Check your configuration and network.";
-});
+  $("toggle-mode").textContent = state.signUp ? "Sign in instead" : "Create account";
+};
+$("reset-password").onclick = async () => {
+  if (!$("email").reportValidity()) return;
+  try { await state.service.reset($("email").value.trim()); $("auth-message").textContent = "If an account exists, a reset link has been sent."; }
+  catch { $("auth-message").textContent = "Password reset failed. Try again later."; }
+};
+$("sign-out").onclick = () => accountAction(() => state.service.signOut());
+$("profile-form").onsubmit = e => {
+  e.preventDefault(); accountAction(async () => {
+    const name = $("display-name").value.trim();
+    if (!name) throw new Error("Invalid name");
+    await state.service.updateName(name); $("account-name").textContent = name;
+  }, false).then(() => { if (!$("auth-message").textContent) $("auth-message").textContent = "Profile saved."; });
+};
+$("settings").onclick = () => $("settings-dialog").showModal();
+$("stop-speech").onclick = stopSpeaking;
+$("theme").onchange = () => { applyTheme($("theme").value); localStorage.setItem("dxr.theme", $("theme").value); };
+$("auto-speak").onchange = () => localStorage.setItem("dxr.speak", String($("auto-speak").checked));
+$("retry-sync").onclick = () => { if (state.user) { $("settings-dialog").close(); loadAccountChats(state.user); } };
+$("connection-info").textContent = secured ? "Authenticated gateway configured." : chatAvailable
+  ? "Legacy development mode. The existing Worker does not verify Firebase tokens."
+  : "Secure gateway not configured. See WEBSITE_SETUP.md to enable chat.";
+try { applyTheme(localStorage.getItem("dxr.theme")); $("auto-speak").checked = localStorage.getItem("dxr.speak") === "true"; }
+catch { applyTheme("dark"); }
+$("retry-sync").hidden = false;
+state.chats = cachedChats(null); render(); initializeModels();
+createAccountService(user => loadAccountChats(user)).then(service => {
+  state.service = service; updateAccountDialog();
+}).catch(() => { $("account-detail").textContent = "Firebase unavailable"; });
