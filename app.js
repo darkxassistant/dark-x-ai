@@ -62,8 +62,16 @@ function updateProviderLogo() {
   const image = $("model-provider-logo");
   const model = state.models.get($("model").value);
   const url = providerLogoUrl(model);
-  if (!url) { image.hidden = true; image.removeAttribute("src"); }
-  else { image.src = url; image.hidden = false; }
+  const fallback = $("model-provider-fallback");
+  if (!url) {
+    image.hidden = true; image.removeAttribute("src");
+    fallback.textContent = String(model?.provider || model?.id?.split("/")[0] || "AI").trim().slice(0, 1).toUpperCase();
+    fallback.hidden = false;
+  } else {
+    fallback.hidden = true;
+    image.onerror = () => { image.hidden = true; fallback.textContent = String(model?.provider || "AI").slice(0, 1).toUpperCase(); fallback.hidden = false; };
+    image.src = url; image.hidden = false;
+  }
   $("model-trigger").querySelector(".model-trigger-name").textContent =
     model?.name || (model?.id === autoModel ? "Auto · Free" : "Auto · Free");
   $("model-trigger").setAttribute("aria-label", "Selected model: " + $("model-trigger").querySelector(".model-trigger-name").textContent);
@@ -93,7 +101,11 @@ function renderModelMenu() {
     row.type = "button"; row.dataset.modelId = model.id; row.setAttribute("aria-pressed", String(model.id === state.model));
     const logo = node("span", "model-option-logo");
     const url = providerLogoUrl(model);
-    if (url) { const img = node("img"); img.src = url; img.alt = ""; img.loading = "lazy"; logo.append(img); }
+    if (url) {
+      const img = node("img"); img.src = url; img.alt = ""; img.loading = "lazy";
+      img.onerror = () => { logo.replaceChildren(node("span", "provider-fallback", String(model.provider || model.id.split("/")[0] || "AI").slice(0,1).toUpperCase())); };
+      logo.append(img);
+    } else logo.append(node("span", "provider-fallback", String(model.provider || model.id.split("/")[0] || "AI").slice(0,1).toUpperCase()));
     const copy = node("span", "model-option-copy");
     copy.append(node("strong", "", model.id === autoModel ? "Auto · Free" : model.name));
     copy.append(node("small", "", model.id === autoModel ? "Automatic free routing" : (model.provider || model.id.split("/")[0]) + (model.capabilities.image ? " · Vision" : "")));
