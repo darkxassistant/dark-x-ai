@@ -803,14 +803,24 @@ class MainActivity : ComponentActivity() {
         val app = when {
             ("whatsapp" in text || "হোয়াটসঅ্যাপ" in text || "হোয়াটসঅ্যাপ" in text) -> "com.whatsapp"
             ("youtube" in text || "ইউটিউব" in text) -> "com.google.android.youtube"
-            "chrome" in text -> "com.android.chrome"
-            "facebook" in text -> "com.facebook.katana"
-            "instagram" in text -> "com.instagram.android"
-            "telegram" in text -> "org.telegram.messenger"
-            "gallery" in text || "photos" in text -> "com.google.android.apps.photos"
+            ("chrome" in text || "ক্রোম" in text) -> "com.android.chrome"
+            ("facebook" in text || "ফেসবুক" in text) -> "com.facebook.katana"
+            ("instagram" in text || "ইনস্টাগ্রাম" in text) -> "com.instagram.android"
+            ("telegram" in text || "টেলিগ্রাম" in text) -> "org.telegram.messenger"
+            ("gallery" in text || "photos" in text || "গ্যালারি" in text || "ফটোস" in text) -> "com.google.android.apps.photos"
+            ("maps" in text || "google map" in text || "ম্যাপ" in text) -> "com.google.android.apps.maps"
+            ("gmail" in text || "জিমেইল" in text) -> "com.google.android.gm"
+            ("messenger" in text || "মেসেঞ্জার" in text) -> "com.facebook.orca"
+            ("spotify" in text || "স্পটিফাই" in text) -> "com.spotify.music"
+            ("tiktok" in text || "টিকটক" in text) -> "com.zhiliaoapp.musically"
             else -> null
         }
-        if (text.startsWith("open ") || text.startsWith("launch ") || text.startsWith("ওপেন ") || text.startsWith("খুলো") || text.startsWith("চালু করো")) {
+        val isOpenCommand = text.startsWith("open ") || text.startsWith("launch ") ||
+            text.startsWith("ওপেন ") || text.startsWith("খুলো") || text.startsWith("চালু করো") ||
+            text.endsWith(" খোলো") || text.endsWith(" খুলো") || text.endsWith(" খুলে দাও") ||
+            text.endsWith(" চালু করো") || text.endsWith(" ওপেন করো") ||
+            text.startsWith("open ") || text.startsWith("start ")
+        if (isOpenCommand) {
             return try {
                 when {
                     "wifi" in text || "wi-fi" in text || "ওয়াই-ফাই" in text || "ওয়াই-ফাই" in text -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
