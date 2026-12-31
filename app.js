@@ -304,7 +304,10 @@ async function initializeModels() {
     for (const model of models.sort((a, b) => a.name.localeCompare(b.name))) {
       state.models.set(model.id, model);
       if (model.id === autoModel) continue;
-      const option = node("option", "", model.name + " · " + model.provider +
+      const provider = String(model.provider || model.id.split("/")[0] || "AI").trim();
+      const providerMark = provider.split(/[\\s-]+/).filter(Boolean).slice(0, 2)
+        .map(part => part[0].toUpperCase()).join("") || "AI";
+      const option = node("option", "", providerMark + "  " + model.name + " · " + provider +
         (model.capabilities.image ? " · Vision" : ""));
       option.value = model.id;
       (model.free ? free : paid).append(option);
