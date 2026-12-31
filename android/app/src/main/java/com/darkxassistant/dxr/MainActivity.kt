@@ -309,25 +309,24 @@ class MainActivity : ComponentActivity() {
     }
     private fun loadProviderLogo(target: ImageView, provider: String) {
         val domain = providerDomain(provider)
-        if (domain.isBlank()) return
+        if (domain.isBlank()) {
+            val bitmap = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bitmap)
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+            paint.shader = android.graphics.LinearGradient(0f, 0f, 96f, 96f,
+                intArrayOf(0xff4e83d9.toInt(), 0xff51449a.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+            canvas.drawCircle(48f, 48f, 46f, paint)
+            paint.shader = null; paint.color = Color.WHITE; paint.textAlign = android.graphics.Paint.Align.CENTER
+            paint.typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); paint.textSize = 38f
+            canvas.drawText(provider.trim().take(1).uppercase().ifBlank { "A" }, 48f, 61f, paint)
+            target.setImageBitmap(bitmap)
+            return
+        }
         lifecycleScope.launch(Dispatchers.IO) {
             val bitmap = synchronized(providerLogoCache) { providerLogoCache[domain] } ?: runCatching {
                 URL("https://www.google.com/s2/favicons?domain=$domain&sz=128").openConnection().apply {
                     connectTimeout = 5000; readTimeout = 5000
-                }.getInputStream().use { stream ->
-                    BitmapFactory.decodeStream(stream)?.let { source ->
-                        val pixels = IntArray(source.width * source.height)
-                        source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
-                        for (i in pixels.indices) {
-                            val color = pixels[i]
-                            val r = android.graphics.Color.red(color)
-                            val g = android.graphics.Color.green(color)
-                            val b = android.graphics.Color.blue(color)
-                            if (r > 242 && g > 242 && b > 242) pixels[i] = Color.TRANSPARENT
-                        }
-                        android.graphics.Bitmap.createBitmap(pixels, source.width, source.height, android.graphics.Bitmap.Config.ARGB_8888)
-                    }
-                }
+                }.getInputStream().use { stream -> BitmapFactory.decodeStream(stream) }
             }.getOrNull()?.also { synchronized(providerLogoCache) { providerLogoCache[domain] = it } }
             if (bitmap != null) withContext(Dispatchers.Main) { target.setImageBitmap(bitmap) }
         }
@@ -929,15 +928,63 @@ class MainActivity : ComponentActivity() {
     }
     private fun settingsDialog() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        AlertDialog.Builder(this).setTitle("Settings")
-            .setItems(arrayOf(if (light) "Use dark theme" else "Use light theme", "Stop speech", "Staging gateway", "Models")) { _, choice ->
-                when (choice) {
-                    0 -> { prefs.edit().putBoolean("light", !light).apply(); recreate() }
-                    1 -> tts?.stop()
-                    2 -> gatewayDialog()
-                    3 -> modelDialog()
-                }
-            }.show()
+        val content = column().apply { setPadding(dp(18), dp(8), dp(18), dp(8)) }
+        fun section(title: String, subtitle: String) {
+            content.addView(label(title, 15f).apply { setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(14), 0, 0) })
+            content.addView(label(subtitle, 11f).apply { setTextColor(muted); setPadding(0, 0, 0, dp(7)) })
+        }
+        section("Appearance", "Personalize your workspace")
+        content.addView(button(if (light) "Switch to dark theme" else "Switch to light theme") {
+            prefs.edit().putBoolean("light", !light).apply(); recreate()
+        }, marginParams(-1, -2, bottom = 6))
+        section("Voice & speech", "Choose how DARK X AI speaks")
+        val autoSpeak = CheckBox(this).apply {
+            text = "Read responses aloud"; setTextColor(fg)
+            isChecked = prefs.getBoolean("autoSpeak", false)
+            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+        }
+        content.addView(autoSpeak)
+        autoSpeak.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("autoSpeak", checked).apply() }
+        content.addView(label("Speech language", 12f).apply { setTextColor(muted) })
+        val language = Spinner(this).apply {
+            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                arrayOf("System default", "বাংলা", "English"))
+            setSelection(prefs.getInt("speechLanguage", 0).coerceIn(0, 2))
+        }
+        content.addView(language, marginParams(-1, dp(44)))
+        language.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                prefs.edit().putInt("speechLanguage", position).apply()
+            }
+        }
+        content.addView(label("Speech speed", 12f).apply { setTextColor(muted) })
+        val speed = SeekBar(this).apply {
+            max = 10; progress = prefs.getInt("speechRate", 5).coerceIn(0, 10)
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+        }
+        content.addView(speed)
+        speed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) prefs.edit().putInt("speechRate", progress).apply()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        content.addView(label("Wake phrase: Hey DARK X AI", 13f).apply {
+            setTextColor(fg); setPadding(0, dp(10), 0, dp(2))
+        })
+        content.addView(label("Wake-word listening is not enabled yet. Microphone button starts voice input.", 11f).apply {
+            setTextColor(muted)
+        })
+        section("Services", "Manage model and gateway connection")
+        content.addView(button("Staging gateway") { gatewayDialog() }, marginParams(-1, -2, bottom = 6))
+        content.addView(button("AI models") { modelDialog() }, marginParams(-1, -2, bottom = 6))
+        content.addView(button("Stop speaking") { tts?.stop() }, marginParams(-1, -2))
+        val scroll = ScrollView(this).apply { addView(content) }
+        AlertDialog.Builder(this).setTitle("Settings").setView(scroll)
+            .setNegativeButton("Close", null).show()
     }
     override fun onDestroy() {
         voicePopup?.close()
