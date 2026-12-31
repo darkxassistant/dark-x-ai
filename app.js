@@ -283,8 +283,22 @@ function requestMessages(chat) {
 }
 async function generate(chat) {
   if (state.pending || state.loading) return;
-  if (!chatAvailable) { notice("Configure the secure gateway before sending messages."); return; }
-  if (secured && !state.user) { notice("Sign in to use the secure gateway."); return; }
+  if (!chatAvailable) {
+    state.voiceReply = false;
+    $("voice-status").textContent = "Connection unavailable";
+    $("voice-transcript").textContent = "Configure the secure gateway before chatting.";
+    $("voice-crystal").dataset.state = "idle";
+    $("voice-mic").disabled = false;
+    notice("Configure the secure gateway before sending messages."); return;
+  }
+  if (secured && !state.user) {
+    state.voiceReply = false;
+    $("voice-status").textContent = "Sign in required";
+    $("voice-transcript").textContent = "Sign in to use the secure gateway.";
+    $("voice-crystal").dataset.state = "idle";
+    $("voice-mic").disabled = false;
+    notice("Sign in to use the secure gateway."); return;
+  }
   const modelId = state.model;
   const useSearch = state.search;
   const model = state.models.get(modelId);
@@ -345,6 +359,7 @@ async function generate(chat) {
       $("voice-status").textContent = "Speaking";
       $("voice-transcript").textContent = "DARK X AI is responding…";
       $("voice-crystal").dataset.state = "speaking";
+      $("voice-mic").disabled = true;
     }
     if ($("auto-speak").checked || voiceMode) {
       try {
@@ -353,9 +368,13 @@ async function generate(chat) {
             $("voice-status").textContent = "Ready";
             $("voice-transcript").textContent = "Tap the microphone to speak again";
             $("voice-crystal").dataset.state = "completed";
+            $("voice-mic").disabled = false;
           }
         });
-      } catch (error) { notice(error.message); }
+      } catch (error) {
+        notice(error.message);
+        if (voiceMode) { $("voice-status").textContent = "Response ready"; $("voice-crystal").dataset.state = "completed"; $("voice-mic").disabled = false; }
+      }
     }
     state.voiceReply = false;
   } catch (error) {
@@ -365,6 +384,7 @@ async function generate(chat) {
       $("voice-status").textContent = "Something went wrong";
       $("voice-transcript").textContent = error.message;
       $("voice-crystal").dataset.state = "idle";
+      $("voice-mic").disabled = false;
     }
     if (state.pending !== controller) return;
     notice(error.name === "AbortError" ? "Request timed out." : error.message);
@@ -596,6 +616,7 @@ $("voice-use").onclick = () => {
   $("voice-status").textContent = "Thinking";
   $("voice-transcript").textContent = "DARK X AI is thinking…";
   $("voice-crystal").dataset.state = "thinking";
+  $("voice-mic").disabled = true;
   $("voice-use").disabled = true;
   $("composer").requestSubmit();
 };
