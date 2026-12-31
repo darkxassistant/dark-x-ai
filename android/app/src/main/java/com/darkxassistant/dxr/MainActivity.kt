@@ -1043,88 +1043,135 @@ class MainActivity : ComponentActivity() {
     }
     private fun settingsDialog() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        val content = column().apply { setPadding(dp(18), dp(8), dp(18), dp(8)) }
-        fun section(title: String, subtitle: String) {
-            content.addView(label(title, 15f).apply { setTypeface(typeface, Typeface.BOLD); setPadding(0, dp(14), 0, 0) })
-            content.addView(label(subtitle, 11f).apply { setTextColor(muted); setPadding(0, 0, 0, dp(7)) })
+        val content = column().apply { setPadding(dp(18), dp(8), dp(18), dp(12)) }
+
+        fun heading(title: String, subtitle: String) {
+            content.addView(label(title, 17f).apply {
+                setTypeface(typeface, Typeface.BOLD); setPadding(dp(2), dp(18), dp(2), dp(2))
+            })
+            content.addView(label(subtitle, 12f).apply {
+                setTextColor(muted); setPadding(dp(2), 0, dp(2), dp(10))
+            })
         }
-        section("Appearance", "Personalize your workspace")
-        content.addView(button(if (light) "Switch to dark theme" else "Switch to light theme") {
-            prefs.edit().putBoolean("light", !light).apply(); recreate()
-        }, marginParams(-1, -2, bottom = 6))
-        section("Voice & speech", "Choose how DARK X AI speaks")
-        val autoSpeak = CheckBox(this).apply {
-            text = "Read responses aloud"; setTextColor(fg)
-            isChecked = prefs.getBoolean("autoSpeak", false)
-            buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+        fun group() = column().apply {
+            background = rounded(panel)
+            setPadding(dp(12), dp(7), dp(12), dp(7))
+            content.addView(this, marginParams(-1, -2, bottom = 10))
         }
-        content.addView(autoSpeak)
-        autoSpeak.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("autoSpeak", checked).apply() }
-        content.addView(label("Speech language", 12f).apply { setTextColor(muted) })
-        val language = Spinner(this).apply {
-            adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
-                arrayOf("System default", "বাংলা", "English"))
-            setSelection(prefs.getInt("speechLanguage", 0).coerceIn(0, 2))
+        fun actionCard(parent: LinearLayout, title: String, detail: String, action: String, click: () -> Unit) {
+            val item = row().apply { setPadding(dp(2), dp(8), dp(2), dp(8)) }
+            val copy = column()
+            copy.addView(label(title, 14f).apply { setTypeface(typeface, Typeface.BOLD) })
+            copy.addView(label(detail, 11f).apply { setTextColor(muted) })
+            item.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+            item.addView(button(action, click))
+            parent.addView(item)
         }
-        content.addView(language, marginParams(-1, dp(44)))
-        language.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                prefs.edit().putInt("speechLanguage", position).apply()
+
+        heading("Appearance", "Make DARK X AI comfortable to use")
+        group().apply {
+            actionCard(this, "Color theme", if (light) "Light appearance is active" else "Dark appearance is active",
+                if (light) "Use dark" else "Use light") {
+                prefs.edit().putBoolean("light", !light).apply()
+                recreate()
             }
         }
-        content.addView(label("Speech speed", 12f).apply { setTextColor(muted) })
-        val speed = SeekBar(this).apply {
-            max = 10; progress = prefs.getInt("speechRate", 5).coerceIn(0, 10)
-            progressTintList = android.content.res.ColorStateList.valueOf(accent)
-            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
-        }
-        content.addView(speed)
-        speed.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) prefs.edit().putInt("speechRate", progress).apply()
+
+        heading("Voice & speech", "Choose how your assistant responds")
+        group().apply {
+            val autoSpeak = CheckBox(this@MainActivity).apply {
+                text = "Read responses aloud"; textSize = 14f; setTextColor(fg)
+                isChecked = prefs.getBoolean("autoSpeak", false)
+                buttonTintList = android.content.res.ColorStateList.valueOf(accent)
+                setPadding(0, dp(5), 0, dp(5))
             }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        content.addView(label("Voice pitch", 12f).apply { setTextColor(muted) })
-        val pitch = SeekBar(this).apply {
-            max = 10; progress = prefs.getInt("speechPitch", 5).coerceIn(0, 10)
-            progressTintList = android.content.res.ColorStateList.valueOf(accent)
-            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
-        }
-        content.addView(pitch)
-        pitch.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) prefs.edit().putInt("speechPitch", progress).apply()
+            addView(autoSpeak)
+            autoSpeak.setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("autoSpeak", checked).apply() }
+
+            addView(label("Speech language", 12f).apply { setTextColor(muted); setPadding(0, dp(8), 0, dp(3)) })
+            val language = Spinner(this@MainActivity).apply {
+                adapter = ArrayAdapter(this@MainActivity, android.R.layout.simple_spinner_dropdown_item,
+                    arrayOf("System default", "বাংলা", "English"))
+                setSelection(prefs.getInt("speechLanguage", 0).coerceIn(0, 2))
             }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        content.addView(button("Manage installed / offline voice data") {
-            try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
-            catch (_: Exception) { toast("Text-to-speech settings are unavailable.") }
-        }, marginParams(-1, -2, top = 6))
-        content.addView(label("Wake phrase: Hey DARK X AI", 13f).apply {
-            setTextColor(fg); setPadding(0, dp(10), 0, dp(2))
-        })
-        content.addView(label("Wake-word listening is not enabled yet. Microphone button starts voice input.", 11f).apply {
-            setTextColor(muted)
-        })
-        section("Assistant & device access", "Connect DARK X AI to Android system features")
-        content.addView(button("Set as default digital assistant") { requestDefaultAssistant() }, marginParams(-1, -2, bottom = 6))
-        content.addView(button("App permissions") {
-            try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) }
-            catch (_: Exception) { toast("Could not open app permissions.") }
-        }, marginParams(-1, -2, bottom = 6))
-        content.addView(label("Available voice actions: open supported apps, open Wi‑Fi/Bluetooth/Settings, start a timer in Clock, open the dialer, and compose an SMS. Deeper in-app control depends on Android permissions and supported app integrations.", 11f).apply { setTextColor(muted) })
-        section("Services", "Manage model and gateway connection")
-        content.addView(button("Staging gateway") { gatewayDialog() }, marginParams(-1, -2, bottom = 6))
-        content.addView(button("AI models") { modelDialog() }, marginParams(-1, -2, bottom = 6))
-        content.addView(button("Stop speaking") { tts?.stop() }, marginParams(-1, -2))
-        val scroll = ScrollView(this).apply { addView(content) }
-        AlertDialog.Builder(this).setTitle("Settings").setView(scroll)
-            .setNegativeButton("Close", null).show()
+            addView(language, marginParams(-1, dp(44)))
+            language.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+                override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+                override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                    prefs.edit().putInt("speechLanguage", position).apply()
+                }
+            }
+
+            fun speechSlider(title: String, key: String, default: Int, update: (Int) -> Unit) {
+                addView(label(title, 12f).apply { setTextColor(muted); setPadding(0, dp(10), 0, 0) })
+                val slider = SeekBar(this@MainActivity).apply {
+                    max = 10; progress = prefs.getInt(key, default).coerceIn(0, 10)
+                    progressTintList = android.content.res.ColorStateList.valueOf(accent)
+                    thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+                }
+                addView(slider)
+                slider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                        if (fromUser) { prefs.edit().putInt(key, progress).apply(); update(progress) }
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            }
+            speechSlider("Speech speed", "speechRate", 5) { tts?.setSpeechRate(0.75f + it * 0.05f) }
+            speechSlider("Voice pitch", "speechPitch", 5) { tts?.setPitch(0.75f + it * 0.05f) }
+            actionCard(this, "Offline voice data", "Manage installed text-to-speech voices",
+                "Open") {
+                try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
+                catch (_: Exception) { toast("Text-to-speech settings are unavailable.") }
+            }
+            addView(label("Wake phrase: Hey DARK X AI", 13f).apply {
+                setTextColor(fg); setPadding(0, dp(8), 0, dp(2))
+            })
+            addView(label("Wake-word listening is not active in the background. Tap the microphone to start voice input.", 11f).apply {
+                setTextColor(muted)
+            })
+        }
+
+        heading("Assistant & device access", "Connect DARK X AI with Android")
+        group().apply {
+            actionCard(this, "Default digital assistant", "Choose DARK X AI for the system assistant gesture or button",
+                "Set up") { requestDefaultAssistant() }
+            actionCard(this, "App permissions", "Review microphone and other app permissions",
+                "Manage") {
+                try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) }
+                catch (_: Exception) { toast("Could not open app permissions.") }
+            }
+            addView(label("Voice commands can open supported installed apps, Wi‑Fi, Bluetooth and Settings, set a Clock timer, and open the dialer or SMS composer. Some device actions depend on Android and the installed apps.", 11f).apply {
+                setTextColor(muted); setPadding(0, dp(5), 0, dp(5))
+            })
+        }
+
+        heading("Account & connection", "Manage sign-in and the secure AI gateway")
+        group().apply {
+            actionCard(this, "Firebase account", if (auth == null) "Firebase configuration is missing from this build" else "Sign-in and chat history",
+                "Account") { accountDialog() }
+            actionCard(this, "Staging gateway", "Current staging API endpoint",
+                "Configure") { gatewayDialog() }
+            actionCard(this, "AI models", "View available free and supported models",
+                "Manage") { modelDialog() }
+            actionCard(this, "Voice output", "Stop current spoken response",
+                "Stop") { tts?.stop() }
+        }
+
+        val scroll = ScrollView(this).apply {
+            isFillViewport = false
+            isVerticalScrollBarEnabled = false
+            addView(content)
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Settings").setView(scroll)
+            .setNegativeButton("Close", null).create()
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawable(rounded(bg))
+            dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(),
+                (resources.displayMetrics.heightPixels * 0.88f).toInt())
+        }
+        dialog.show()
     }
     private fun requestDefaultAssistant() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
