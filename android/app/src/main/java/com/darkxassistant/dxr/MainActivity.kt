@@ -1310,6 +1310,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @SuppressLint("NewApi")
     private fun requestDefaultAssistant() {
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
             toast("Default assistant selection requires Android 10 or newer.")
