@@ -97,8 +97,20 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
                     override fun onResults(results: Bundle?) {
                         listening = false; orb.setListening(false); toggle.isEnabled = true
                         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                        if (!text.isNullOrBlank()) { transcript = text; status.text = text; onText(text); window.dismiss() }
-                        else { status.text = "No speech detected."; toggle.text = "Try again" }
+                        if (!text.isNullOrBlank()) {
+                            val normalized = text.trim().lowercase(java.util.Locale.ROOT)
+                            val stopPhrases = setOf(
+                                "ok thanks", "okay thanks", "thanks", "thank you",
+                                "বন্ধ করো", "বন্ধ করুন", "ধন্যবাদ", "ঠিক আছে ধন্যবাদ"
+                            )
+                            if (normalized in stopPhrases) {
+                                transcript = ""
+                                status.text = "Voice session closed."
+                                window.dismiss()
+                            } else {
+                                transcript = text; status.text = text; onText(text); window.dismiss()
+                            }
+                        } else { status.text = "No speech detected."; toggle.text = "Try again" }
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
                         partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { status.text = it }
