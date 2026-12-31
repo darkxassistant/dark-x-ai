@@ -18,6 +18,10 @@ import android.util.Base64
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.credentials.CredentialManager
@@ -59,20 +63,22 @@ class MainActivity : ComponentActivity() {
     private lateinit var attachmentLabel: TextView
     private lateinit var attachmentPreview: ImageView
     private var light = false
-    private val bg get() = if (light) 0xfff4f6fc.toInt() else 0xff090b14.toInt()
-    private val panel get() = if (light) 0xffe4e9f7.toInt() else 0xff171b2b.toInt()
-    private val fg get() = if (light) 0xff17213a.toInt() else 0xffeef1ff.toInt()
-    private val muted get() = if (light) 0xff52617a.toInt() else 0xffa2abc4.toInt()
-    private val accent = 0xff7285ff.toInt()
+    private val bg get() = if (light) 0xfff4f6fc.toInt() else 0xff090d18.toInt()
+    private val panel get() = if (light) 0xffe4e9f7.toInt() else 0xff141c2d.toInt()
+    private val fg get() = if (light) 0xff17213a.toInt() else 0xffedf2ff.toInt()
+    private val muted get() = if (light) 0xff52617a.toInt() else 0xffa0aec8.toInt()
+    private val accent get() = if (light) 0xff315fc2.toInt() else 0xff91adff.toInt()
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun rounded(color: Int) = GradientDrawable().apply {
-        setColor(color); cornerRadius = dp(12).toFloat()
+        setColor(color); cornerRadius = dp(14).toFloat()
     }
     private fun label(text: String, size: Float = 14f) = TextView(this).apply {
         this.text = text; textSize = size; setTextColor(fg); setPadding(dp(8), dp(6), dp(8), dp(6))
     }
     private fun button(text: String, click: () -> Unit) = Button(this).apply {
         this.text = text; isAllCaps = false; setTextColor(fg); background = rounded(panel)
+        stateListAnimator = null; minWidth = 0; minimumWidth = 0; minHeight = 0; minimumHeight = 0
+        setPadding(dp(12), dp(8), dp(12), dp(8))
         setOnClickListener { click() }
     }
     private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -113,54 +119,133 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun glyph(name: String, color: Int = accent, size: Int = 22) = ImageView(this).apply {
+        setImageDrawable(DxrGlyph(name, color))
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        setPadding(dp(1), dp(1), dp(1), dp(1))
+        layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private fun iconButton(name: String, description: String, click: () -> Unit) = ImageButton(this).apply {
+        setImageDrawable(DxrGlyph(name, fg)); scaleType = ImageView.ScaleType.FIT_CENTER
+        background = rounded(panel); setPadding(dp(12), dp(12), dp(12), dp(12))
+        contentDescription = description; setOnClickListener { click() }
+    }
+    private fun marginParams(width: Int, height: Int, top: Int = 0, bottom: Int = 0) =
+        LinearLayout.LayoutParams(width, height).apply { topMargin = dp(top); bottomMargin = dp(bottom) }
+
     private lateinit var modelSpinner: Spinner
+    private lateinit var sendButton: ImageButton
     private fun createUi() {
-        root = column().apply { setBackgroundColor(bg); setPadding(dp(12), dp(8), dp(12), dp(8)) }
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+        root = column().apply { setBackgroundColor(bg) }
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            view.setPadding(bars.left + dp(12), bars.top + dp(6), bars.right + dp(12), maxOf(bars.bottom, ime.bottom) + dp(8))
+            insets
+        }
         setContentView(root)
-        val header = row()
-        header.addView(label("DARK X AI", 20f).apply { setTypeface(typeface, Typeface.BOLD); setTextColor(accent) },
-            LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(button("History") { historyDialog() })
-        header.addView(button("Account") { accountDialog() })
+        val header = row().apply { setPadding(0, 0, 0, dp(8)) }
+        val brand = row().apply { background = rounded(0xff293d67.toInt()); setPadding(dp(5), dp(5), dp(5), dp(5)) }
+        brand.addView(glyph("mark", 0xffc9d8ff.toInt(), 23))
+        header.addView(brand)
+        header.addView(label(if (resources.configuration.screenWidthDp < 360) "DXR" else "DARK X AI", 15f).apply {
+            setTypeface(typeface, Typeface.BOLD); letterSpacing = .035f; maxLines = 1
+            setPadding(dp(4), 0, dp(2), 0)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        fun addHeaderIcon(name: String, description: String, click: () -> Unit) {
+            header.addView(iconButton(name, description, click), LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(4) })
+        }
+        addHeaderIcon("plus", "New chat") {
+            job?.cancel(); active = null; attachment = null; imageForLast = null
+            attachmentLabel.text = ""; attachmentPreview.visibility = View.GONE; renderChat()
+        }
+        addHeaderIcon("history", "Chat history") { historyDialog() }
+        addHeaderIcon("user", "Account") { accountDialog() }
+        addHeaderIcon("settings", "Settings") { settingsDialog() }
         root.addView(header)
-        val controls = row()
-        modelSpinner = Spinner(this)
-        controls.addView(modelSpinner, LinearLayout.LayoutParams(0, dp(48), 1f))
-        controls.addView(button("New") { job?.cancel(); active = null; attachment = null; imageForLast = null; renderChat() })
-        controls.addView(button("Settings") { settingsDialog() })
+        val controls = row().apply {
+            background = rounded(panel); setPadding(dp(10), 0, dp(6), 0)
+        }
+        controls.addView(glyph("spark", accent, 19))
+        controls.addView(label("Model", 12f).apply { setTextColor(muted) })
+        modelSpinner = Spinner(this, Spinner.MODE_DROPDOWN).apply {
+            contentDescription = "Select AI model"
+            setPopupBackgroundDrawable(rounded(panel))
+        }
+        controls.addView(modelSpinner, LinearLayout.LayoutParams(0, dp(44), 1f))
         root.addView(controls)
         updateModels()
-        scroll = ScrollView(this)
-        messageList = column()
+        scroll = ScrollView(this).apply { isFillViewport = false; isVerticalScrollBarEnabled = false }
+        messageList = column().apply { setPadding(0, dp(14), 0, dp(8)) }
         scroll.addView(messageList)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        status = label("", 12f).apply { setTextColor(muted) }
+        status = label("", 12f).apply { setTextColor(muted); visibility = View.GONE; accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        status.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                status.visibility = if (s.isNullOrBlank()) View.GONE else View.VISIBLE
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
         root.addView(status)
-        attachmentLabel = label("", 12f)
+        attachmentLabel = label("", 12f).apply { setTextColor(muted) }
         attachmentLabel.setOnClickListener {
             attachment = null; attachmentLabel.text = ""; attachmentPreview.setImageDrawable(null)
             attachmentPreview.visibility = View.GONE; toast("Attachment removed.")
         }
         root.addView(attachmentLabel)
         attachmentPreview = ImageView(this).apply { visibility = View.GONE; scaleType = ImageView.ScaleType.FIT_CENTER }
-        root.addView(attachmentPreview, LinearLayout.LayoutParams(-1, dp(80)))
+        root.addView(attachmentPreview, LinearLayout.LayoutParams(-1, dp(70)))
+        val composer = column().apply {
+            background = rounded(panel); setPadding(dp(10), dp(8), dp(10), dp(8))
+        }
         input = EditText(this).apply {
             hint = "Message DARK X AI…"; setHintTextColor(muted); setTextColor(fg)
-            background = rounded(panel); setPadding(dp(12), dp(10), dp(12), dp(10))
-            minLines = 2; maxLines = 5
+            background = null; setPadding(dp(4), dp(4), dp(4), dp(4))
+            minLines = 2; maxLines = 5; gravity = Gravity.TOP or Gravity.START
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
         }
-        root.addView(input)
+        composer.addView(input)
         val tools = row()
-        tools.addView(button("Attach") { picker.launch("*/*") })
-        tools.addView(button("Voice") {
+        val toolScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val toolRow = row()
+        fun addTool(name: String, description: String, click: () -> Unit): ImageButton {
+            val item = iconButton(name, description, click)
+            toolRow.addView(item, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginEnd = dp(5) })
+            return item
+        }
+        addTool("clip", "Attach image or PDF") { picker.launch("*/*") }
+        addTool("mic", "Voice input") {
             try { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             }) } catch (_: Exception) { toast("Speech input is unavailable on this device.") }
-        })
-        tools.addView(button("Search") { search = !search; toast(if (search) "Web search enabled." else "Web search disabled.") })
-        tools.addView(button("Send") { send() }.apply { setTextColor(Color.WHITE); background = rounded(0xff5269da.toInt()) })
-        root.addView(tools)
+        }
+        val searchIcon = addTool("globe", "Toggle web search") {
+            search = !search; updateSearchButton()
+            toast(if (search) "Web search enabled." else "Web search disabled.")
+        }
+        searchIcon.tag = "search"
+        toolScroll.addView(toolRow)
+        tools.addView(toolScroll, LinearLayout.LayoutParams(0, -2, 1f))
+        sendButton = iconButton("send", "Send message") { send() }.apply {
+            background = rounded(0xff496bd6.toInt()); setImageDrawable(DxrGlyph("send", Color.WHITE))
+        }
+        tools.addView(sendButton, LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) })
+        composer.addView(tools)
+        root.addView(composer)
         renderChat()
+    }
+    private fun updateSearchButton() {
+        val button = root.findViewWithTag<ImageButton>("search") ?: return
+        button.setImageDrawable(DxrGlyph("globe", if (search) accent else fg))
+        button.isSelected = search
+        button.contentDescription = if (search) "Web search enabled. Turn off" else "Web search disabled. Turn on"
     }
     private fun updateModels() {
         if (!::modelSpinner.isInitialized) return
@@ -177,11 +262,57 @@ class MainActivity : ComponentActivity() {
         if (!::messageList.isInitialized) return
         messageList.removeAllViews()
         val messages = active?.messages ?: emptyList()
-        if (messages.isEmpty()) messageList.addView(label("What can I help you with?", 26f).apply {
-            gravity = Gravity.CENTER; setTextColor(accent); setPadding(dp(12), dp(55), dp(12), dp(20))
-        })
+        if (messages.isEmpty()) {
+            val welcome = column().apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                setPadding(dp(8), dp(24), dp(8), dp(16))
+            }
+            val mark = row().apply {
+                background = rounded(0xff293d67.toInt())
+                setPadding(dp(13), dp(13), dp(13), dp(13))
+            }
+            mark.addView(glyph("mark", 0xffc9d8ff.toInt(), 32))
+            welcome.addView(mark, marginParams(-2, -2, bottom = 12))
+            welcome.addView(label("YOUR AI WORKSPACE", 11f).apply {
+                setTextColor(accent); letterSpacing = .15f; setTypeface(typeface, Typeface.BOLD)
+            })
+            welcome.addView(label("What can I help you with?", 25f).apply {
+                gravity = Gravity.CENTER; setTypeface(typeface, Typeface.BOLD); letterSpacing = -.025f
+            })
+            welcome.addView(label("Ideas, writing, and code with your AI assistant.", 14f).apply {
+                gravity = Gravity.CENTER; setTextColor(muted)
+            })
+            val prompts = listOf(
+                "Code assistance" to "Help me write a clean, efficient function.",
+                "Writing help" to "Help me draft a clear and engaging piece of writing.",
+                "Brainstorm" to "Brainstorm creative ideas with me for ",
+                "Learn something" to "Explain this topic in simple terms: "
+            )
+            for (pair in prompts.chunked(2)) {
+                val tiles = row()
+                for ((title, prompt) in pair) {
+                    val tile = label(title, 13f).apply {
+                        background = rounded(panel); gravity = Gravity.CENTER_VERTICAL
+                        setPadding(dp(12), dp(12), dp(8), dp(12))
+                        setTypeface(typeface, Typeface.BOLD); minHeight = dp(52)
+                        setOnClickListener {
+                            input.setText(prompt); input.setSelection(input.length())
+                            input.requestFocus()
+                            (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager)
+                                .showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+                        }
+                    }
+                    tiles.addView(tile, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(6) })
+                }
+                welcome.addView(tiles, marginParams(-1, -2, top = 8))
+            }
+            messageList.addView(welcome)
+        }
         messages.forEachIndexed { index, message ->
-            val card = column().apply { background = rounded(panel); setPadding(dp(10), dp(8), dp(10), dp(8)) }
+            val card = column().apply {
+                background = rounded(if (message.role == "user") panel else bg)
+                setPadding(dp(12), dp(9), dp(12), dp(9))
+            }
             card.addView(label(if (message.role == "user") "You" else "DARK X AI", 13f).apply { setTextColor(accent) })
             val html = org.commonmark.renderer.html.HtmlRenderer.builder().escapeHtml(true).sanitizeUrls(true).build()
                 .render(org.commonmark.parser.Parser.builder().build().parse(message.content))
@@ -207,8 +338,14 @@ class MainActivity : ComponentActivity() {
                 actions.addView(button("Read") { tts?.speak(message.content, TextToSpeech.QUEUE_FLUSH, null, "dxr") })
                 actions.addView(button("Retry") { regenerate(index) })
             } else actions.addView(button("Edit") { editMessage(index) })
-            card.addView(actions)
-            val lp = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) }
+            val actionScroll = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false; addView(actions)
+            }
+            card.addView(actionScroll)
+            val lp = LinearLayout.LayoutParams(if (message.role == "user") -2 else -1, -2).apply {
+                bottomMargin = dp(12)
+                if (message.role == "user") { gravity = Gravity.END; marginStart = dp(28) }
+            }
             messageList.addView(card, lp)
         }
         scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
@@ -255,6 +392,8 @@ class MainActivity : ComponentActivity() {
             toast("Image is no longer available. Edit and attach it again."); return
         }
         toast("DARK X AI is thinking…")
+        sendButton.setImageDrawable(DxrGlyph("stop", Color.WHITE))
+        sendButton.contentDescription = "Stop response"
         val useSearch = search
         job = lifecycleScope.launch {
             try {
@@ -272,6 +411,16 @@ class MainActivity : ComponentActivity() {
                 save(chat); renderChat(); toast("")
             } catch (e: Exception) {
                 if (e !is kotlinx.coroutines.CancellationException) toast(e.message ?: "Request failed. Use Retry.")
+            }
+        }.also { running ->
+            running.invokeOnCompletion {
+                runOnUiThread {
+                    if (job === running) {
+                        sendButton.setImageDrawable(DxrGlyph("send", Color.WHITE))
+                        sendButton.contentDescription = "Send message"
+                        if (status.text == "DARK X AI is thinking…") toast("")
+                    }
+                }
             }
         }
     }
@@ -430,34 +579,67 @@ class MainActivity : ComponentActivity() {
                 }.show()
             return
         }
-        val fields = column()
-        val email = EditText(this).apply { hint = "Email"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS }
-        val password = EditText(this).apply { hint = "Password"; inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD }
-        fields.addView(email); fields.addView(password)
-        val dialog = AlertDialog.Builder(this).setTitle("Sign in to DARK X AI").setView(fields)
-            .setPositiveButton("Sign in", null).setNegativeButton("Cancel", null)
-            .setNeutralButton("More", null).create()
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                lifecycleScope.launch {
-                    try { firebase.signInWithEmailAndPassword(email.text.toString().trim(), password.text.toString()).await(); dialog.dismiss() }
-                    catch (_: Exception) { toast("Sign-in failed. Check your credentials.") }
-                }
+        val fields = column().apply { setPadding(dp(22), dp(8), dp(22), 0) }
+        var registering = false
+        val description = label("Access your synced chats and account.", 14f).apply { setTextColor(muted) }
+        val google = button("Continue with Google") { }
+        val email = EditText(this).apply {
+            hint = "Email"; setHintTextColor(muted); setTextColor(fg); setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        }
+        val password = EditText(this).apply {
+            hint = "Password"; setHintTextColor(muted); setTextColor(fg); setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        val feedback = label("", 13f).apply { setTextColor(accent); accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE }
+        val submit = button("Sign in") { }.apply {
+            background = rounded(0xff496bd6.toInt()); setTextColor(Color.WHITE)
+        }
+        val toggle = button("Create account") { }
+        val reset = button("Reset password") { }
+        fields.addView(description)
+        fields.addView(google, marginParams(-1, -2, top = 8))
+        fields.addView(label("OR WITH EMAIL", 11f).apply { setTextColor(muted); letterSpacing = .12f }, marginParams(-2, -2, top = 10))
+        fields.addView(email); fields.addView(password); fields.addView(feedback)
+        fields.addView(submit, marginParams(-1, -2))
+        val links = row()
+        links.addView(toggle, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = dp(4) })
+        links.addView(reset, LinearLayout.LayoutParams(0, -2, 1f))
+        fields.addView(links, marginParams(-1, -2, top = 8))
+        val container = ScrollView(this).apply { addView(fields) }
+        val dialog = AlertDialog.Builder(this).setTitle("Sign in to DARK X AI").setView(container)
+            .setNegativeButton("Close", null).create()
+        google.setOnClickListener { dialog.dismiss(); googleSignIn() }
+        toggle.setOnClickListener {
+            registering = !registering
+            dialog.setTitle(if (registering) "Create your account" else "Sign in to DARK X AI")
+            submit.text = if (registering) "Create account" else "Sign in"
+            toggle.text = if (registering) "Sign in instead" else "Create account"
+            reset.visibility = if (registering) View.GONE else View.VISIBLE
+            feedback.text = ""
+        }
+        submit.setOnClickListener {
+            val address = email.text.toString().trim()
+            val secret = password.text.toString()
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches() || secret.length < 6) {
+                feedback.text = "Enter a valid email and a password of at least 6 characters."
+            } else lifecycleScope.launch {
+                submit.isEnabled = false; feedback.text = "Working…"
+                try {
+                    if (registering) firebase.createUserWithEmailAndPassword(address, secret).await()
+                    else firebase.signInWithEmailAndPassword(address, secret).await()
+                    dialog.dismiss()
+                } catch (_: Exception) {
+                    feedback.text = if (registering) "Registration failed. Check your email and password." else "Sign-in failed. Check your credentials."
+                } finally { submit.isEnabled = true }
             }
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                AlertDialog.Builder(this).setItems(arrayOf("Google sign-in", "Create account", "Reset password")) { _, choice ->
-                    when (choice) {
-                        0 -> { dialog.dismiss(); googleSignIn() }
-                        1 -> lifecycleScope.launch {
-                            try { firebase.createUserWithEmailAndPassword(email.text.toString().trim(), password.text.toString()).await(); dialog.dismiss() }
-                            catch (_: Exception) { toast("Registration failed. Check email and password.") }
-                        }
-                        2 -> lifecycleScope.launch {
-                            try { firebase.sendPasswordResetEmail(email.text.toString().trim()).await(); toast("Reset request sent.") }
-                            catch (_: Exception) { toast("Password reset failed.") }
-                        }
-                    }
-                }.show()
+        }
+        reset.setOnClickListener {
+            val address = email.text.toString().trim()
+            if (!android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()) feedback.text = "Enter your email first."
+            else lifecycleScope.launch {
+                try { firebase.sendPasswordResetEmail(address).await(); feedback.text = "Password reset requested." }
+                catch (_: Exception) { feedback.text = "Password reset failed." }
             }
         }
         dialog.show()

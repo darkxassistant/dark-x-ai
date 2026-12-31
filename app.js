@@ -36,9 +36,12 @@ function notice(text = "") {
 }
 function current() { return state.chats.find(chat => chat.id === state.active); }
 function closeSidebar() {
+  const wasOpen = $("sidebar").classList.contains("open");
   $("sidebar").classList.remove("open");
   $("scrim").hidden = true;
+  document.querySelector(".main").inert = false;
   $("open-sidebar").setAttribute("aria-expanded", "false");
+  if (wasOpen && matchMedia("(max-width: 760px)").matches) $("open-sidebar").focus();
 }
 function stopRequest() {
   if (!state.pending) return;
@@ -410,6 +413,8 @@ $("image-input").onchange = async () => {
 $("remove-image").onclick = () => { clearAttachment(); notice(); };
 $("web-search").disabled = !secured;
 $("web-search").title = secured ? "Search the web with the secure gateway" : "Requires a configured secure gateway and search key";
+$("web-search").setAttribute("aria-label", secured ? "Toggle web search" : "Web search unavailable");
+if (!secured) $("web-search").querySelector("span").textContent = "Search unavailable";
 $("web-search").onclick = () => {
   state.search = !state.search; $("web-search").setAttribute("aria-pressed", String(state.search));
 };
@@ -418,18 +423,33 @@ $("dictate").onclick = () => {
   try {
     state.recognition = startDictation(
       text => { $("prompt").value += ($("prompt").value ? " " : "") + text; },
-      () => { state.recognition = null; $("dictate").textContent = "Voice input"; },
+      () => {
+        state.recognition = null;
+        $("dictate").querySelector(".tool-label").textContent = "Voice input";
+        $("dictate").setAttribute("aria-pressed", "false");
+        $("dictate").setAttribute("aria-label", "Voice input");
+      },
       error => notice(error)
     );
-    $("dictate").textContent = "Stop listening";
+    $("dictate").querySelector(".tool-label").textContent = "Stop listening";
+    $("dictate").setAttribute("aria-pressed", "true");
+    $("dictate").setAttribute("aria-label", "Stop listening");
   } catch (error) { notice(error.message); }
 };
 $("open-sidebar").onclick = () => {
   $("sidebar").classList.add("open"); $("scrim").hidden = false;
+  document.querySelector(".main").inert = true;
   $("open-sidebar").setAttribute("aria-expanded", "true"); $("close-sidebar").focus();
 };
 $("close-sidebar").onclick = closeSidebar; $("scrim").onclick = closeSidebar;
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeSidebar(); });
+matchMedia("(max-width: 760px)").addEventListener("change", closeSidebar);
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeSidebar();
+  if (e.key !== "Tab" || !$("sidebar").classList.contains("open")) return;
+  const items = [...$("sidebar").querySelectorAll("button:not(:disabled), input:not(:disabled)")];
+  if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1).focus(); }
+  else if (!e.shiftKey && document.activeElement === items.at(-1)) { e.preventDefault(); items[0].focus(); }
+});
 document.querySelectorAll("[data-close]").forEach(b => b.onclick = () => {
   if (b.dataset.close === "paid-dialog") cancelPaid();
   else $(b.dataset.close).close();

@@ -12,6 +12,7 @@ dist/
 google-services.json
 *service-account*.json
 android/.gradle/
+android/.kotlin/
 android/**/build/
 android/local.properties
 firebase-debug*.log
