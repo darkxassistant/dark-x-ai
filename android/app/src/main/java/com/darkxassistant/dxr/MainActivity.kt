@@ -1102,7 +1102,7 @@ class MainActivity : ComponentActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
         content.addView(button("Manage installed / offline voice data") {
-            try { startActivity(Intent(Settings.ACTION_TTS_SETTINGS)) }
+            try { startActivity(Intent("com.android.settings.TTS_SETTINGS")) }
             catch (_: Exception) { toast("Text-to-speech settings are unavailable.") }
         }, marginParams(-1, -2, top = 6))
         content.addView(label("Wake phrase: Hey DARK X AI", 13f).apply {
