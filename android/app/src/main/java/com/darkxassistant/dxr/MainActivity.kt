@@ -908,6 +908,20 @@ class MainActivity : ComponentActivity() {
                 true
             } catch (_: Exception) { speakLocal("Could not open messages."); true }
         }
+        val whatsappMessage = Regex(
+            "(?i)^(?:send|message|whatsapp)\\s+(.+?)\\s+(?:to|at)\\s+(\\+?\\d[\\d\\s-]{5,}\\d)(?:\\s+(?:on\\s+)?whatsapp)?$"
+        ).find(cleaned)
+        if (whatsappMessage != null) {
+            val recipient = whatsappMessage.groupValues[2].replace(Regex("[\\s-]"), "")
+            val message = whatsappMessage.groupValues[1].trim()
+            return try {
+                val uri = Uri.Builder().scheme("https").authority("wa.me")
+                    .appendPath(recipient).appendQueryParameter("text", message).build()
+                startActivity(Intent(Intent.ACTION_VIEW, uri))
+                speakLocal("Opening WhatsApp with your message ready. Review it and tap Send.")
+                true
+            } catch (_: Exception) { speakLocal("Could not open that WhatsApp message."); true }
+        }
         if (("whatsapp" in text || "হোয়াটসঅ্যাপ" in text || "হোয়াটসঅ্যাপ" in text) && number != null) {
             return try {
                 startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$number")))
