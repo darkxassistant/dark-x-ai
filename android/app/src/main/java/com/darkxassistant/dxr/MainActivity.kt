@@ -296,28 +296,133 @@ class MainActivity : ComponentActivity() {
         }
         val available = models.filter { it.free }.sortedWith(
             compareBy<AiModel> { it.id != "openrouter/free" }.thenBy { it.name.lowercase() })
-        val searchBox = EditText(this).apply { hint = "Search models"; setSingleLine(true) }
-        val list = ListView(this)
-        val layout = column().apply { setPadding(dp(16), dp(4), dp(16), 0); addView(searchBox); addView(list) }
-        var shown = available
-        fun update(query: String) {
-            shown = available.filter { it.name.contains(query, true) || it.id.contains(query, true) }
-            list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, shown.map {
-                (if (it.id == "openrouter/free") "Auto · Free" else it.name + " · Free") +
-                    if (it.id == selected) " ✓" else ""
-            })
+        val searchBox = EditText(this).apply {
+            hint = "Search free models or providers"
+            setSingleLine(true)
+            setTextColor(fg)
+            setHintTextColor(muted)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0x552b4268, 0x443b2d61)
+            ).apply { cornerRadius = dp(13).toFloat(); setStroke(dp(1), 0x557f9cff) }
+            setPadding(dp(14), dp(11), dp(14), dp(11))
         }
-        update("")
-        val dialog = AlertDialog.Builder(this).setTitle("Select a free model").setView(layout)
-            .setNegativeButton("Close", null).setNeutralButton("Refresh") { _, _ -> loadModels() }.create()
+        val list = ListView(this).apply {
+            divider = null
+            dividerHeight = dp(7)
+            selector = android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)
+            isVerticalScrollBarEnabled = false
+        }
+        val glass = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xee172840.toInt(), 0xe91c2040.toInt(), 0xe91b2b49.toInt())
+        ).apply {
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), 0x887e9fff.toInt())
+        }
+        val layout = column().apply {
+            background = glass
+            setPadding(dp(14), dp(14), dp(14), dp(10))
+            addView(searchBox, LinearLayout.LayoutParams(-1, dp(48)).apply { bottomMargin = dp(12) })
+            addView(list, LinearLayout.LayoutParams(-1, dp(430)))
+        }
+        var shown = available
+        val adapter = object : BaseAdapter() {
+            override fun getCount() = shown.size
+            override fun getItem(position: Int) = shown[position]
+            override fun getItemId(position: Int) = position.toLong()
+            override fun getView(position: Int, convertView: View?, parent: android.view.ViewGroup?): View {
+                val model = shown[position]
+                val provider = model.provider.ifBlank { model.id.substringBefore("/") }
+                    .substringBefore("/").replace('-', ' ').trim()
+                val initials = provider.split(Regex("\\s+")).filter { it.isNotBlank() }
+                    .take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "AI" }
+                val item = row().apply {
+                    background = GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(0x552b456b, 0x443b2d60)
+                    ).apply {
+                        cornerRadius = dp(15).toFloat()
+                        setStroke(dp(1), if (model.id == selected) 0xaa9bb8ff.toInt() else 0x447e9fff)
+                    }
+                    setPadding(dp(10), dp(9), dp(10), dp(9))
+                }
+                val mark = TextView(this@MainActivity).apply {
+                    text = initials
+                    textSize = 12f
+                    gravity = Gravity.CENTER
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(0xffedf3ff.toInt())
+                    background = GradientDrawable(
+                        GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(0xff526fc2.toInt(), 0xff7653a8.toInt())
+                    ).apply {
+                        shape = GradientDrawable.OVAL
+                        setStroke(dp(1), 0x99c2d4ff.toInt())
+                    }
+                }
+                item.addView(mark, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(11) })
+                val details = column().apply {
+                    addView(label(if (model.id == "openrouter/free") "Auto · Free" else model.name, 14f).apply {
+                        setTypeface(typeface, Typeface.BOLD)
+                        maxLines = 1
+                        ellipsize = android.text.TextUtils.TruncateAt.END
+                        setPadding(0, 0, 0, dp(2))
+                    })
+                    addView(label(provider.ifBlank { "AI provider" }, 11f).apply {
+                        setTextColor(0xffb5c4e2.toInt())
+                        setPadding(0, 0, 0, 0)
+                    })
+                }
+                item.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                val state = TextView(this@MainActivity).apply {
+                    text = if (model.id == selected) "✓" else "FREE"
+                    textSize = if (model.id == selected) 18f else 9f
+                    gravity = Gravity.CENTER
+                    setTypeface(typeface, Typeface.BOLD)
+                    setTextColor(if (model.id == selected) 0xffdce7ff.toInt() else 0xffb8d4ff.toInt())
+                    if (model.id != selected) {
+                        background = GradientDrawable().apply {
+                            setColor(0x334c7ce8)
+                            cornerRadius = dp(8).toFloat()
+                            setStroke(dp(1), 0x667da7ff)
+                        }
+                        setPadding(dp(8), dp(6), dp(8), dp(6))
+                    }
+                }
+                item.addView(state)
+                item.alpha = if (model.id == selected) 1f else .94f
+                return item
+            }
+        }
+        list.adapter = adapter
+        fun update(query: String) {
+            shown = available.filter {
+                it.name.contains(query, true) || it.id.contains(query, true) || it.provider.contains(query, true)
+            }
+            adapter.notifyDataSetChanged()
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Select a Free Model")
+            .setView(layout).setNegativeButton("Close", null)
+            .setNeutralButton("Refresh") { _, _ -> loadModels() }.create()
         searchBox.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { update(s.toString()) }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
         list.setOnItemClickListener { _, _, index, _ ->
-            selected = shown[index].id; updateModels(); dialog.dismiss()
+            selected = shown[index].id
+            updateModels()
+            dialog.dismiss()
             toast("Model selected.")
+        }
+        dialog.setOnShowListener {
+            dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+            dialog.window?.setDimAmount(.68f)
+            dialog.window?.setLayout(
+                minOf(resources.displayMetrics.widthPixels - dp(28), dp(520)),
+                android.view.WindowManager.LayoutParams.WRAP_CONTENT
+            )
         }
         dialog.show()
     }
