@@ -74,11 +74,11 @@ class MainActivity : ComponentActivity() {
     private lateinit var attachmentPreview: ImageView
     private val providerLogoCache = mutableMapOf<String, android.graphics.Bitmap>()
     private var light = false
-    private val bg get() = if (light) 0xfff4f6fc.toInt() else 0xff090d18.toInt()
-    private val panel get() = if (light) 0xffe4e9f7.toInt() else 0xff141c2d.toInt()
-    private val fg get() = if (light) 0xff17213a.toInt() else 0xffedf2ff.toInt()
-    private val muted get() = if (light) 0xff52617a.toInt() else 0xffa0aec8.toInt()
-    private val accent get() = if (light) 0xff315fc2.toInt() else 0xff91adff.toInt()
+    private val bg get() = if (light) 0xfff5f7fb.toInt() else 0xff090d18.toInt()
+    private val panel get() = if (light) 0xffffffff.toInt() else 0xff141c2d.toInt()
+    private val fg get() = if (light) 0xff172033.toInt() else 0xffedf2ff.toInt()
+    private val muted get() = if (light) 0xff43516a.toInt() else 0xffa0aec8.toInt()
+    private val accent get() = if (light) 0xff2457b7.toInt() else 0xff91adff.toInt()
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun rounded(color: Int) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(14).toFloat()
