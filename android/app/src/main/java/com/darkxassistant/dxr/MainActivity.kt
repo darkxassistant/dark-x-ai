@@ -767,6 +767,14 @@ class MainActivity : ComponentActivity() {
         } else add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
     }.toTypedArray()
 
+    private fun requestMissingDevicePermissions() {
+        val missing = requestedDevicePermissions().filter {
+            checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        }.toTypedArray()
+        if (missing.isNotEmpty()) devicePermissions.launch(missing)
+        else toast("All requested runtime permissions are already granted.")
+    }
+
     private fun showFirstRunPermissionSetup() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         if (prefs.getBoolean("permissionSetupShown", false)) return
@@ -775,11 +783,7 @@ class MainActivity : ComponentActivity() {
             .setMessage("To use voice commands, contacts, calling, messages, camera, location, Bluetooth, notifications and photos, Android permission requests will appear now. You can deny any permission and enable it later in Settings. DARK X AI will not request unrestricted access to Android/data or Android/obb.")
             .setPositiveButton("Continue") { _, _ ->
                 prefs.edit().putBoolean("permissionSetupShown", true).apply()
-                val missing = requestedDevicePermissions().filter {
-                    checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
-                }.toTypedArray()
-                if (missing.isNotEmpty()) devicePermissions.launch(missing)
-                else toast("All requested runtime permissions are already granted.")
+                requestMissingDevicePermissions()
             }
             .setNegativeButton("Later") { _, _ ->
                 prefs.edit().putBoolean("permissionSetupShown", true).apply()
@@ -1249,6 +1253,8 @@ class MainActivity : ComponentActivity() {
         group().apply {
             actionCard(this, "Default digital assistant", "Choose DARK X AI for the system assistant gesture or button",
                 "Set up") { requestDefaultAssistant() }
+            actionCard(this, "Request missing permissions", "Ask Android for all device permissions DARK X AI can use",
+                "Request") { requestMissingDevicePermissions() }
             actionCard(this, "App permissions", "Review microphone and other app permissions",
                 "Manage") {
                 try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) }
