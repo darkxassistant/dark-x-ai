@@ -29,6 +29,7 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
     private var dialog: Dialog? = null
     private var statusLabel: TextView? = null
     private var orbView: VoiceOrb? = null
+    private var actionButton: Button? = null
 
     fun show() {
         if (dialog?.isShowing == true) return
@@ -116,6 +117,7 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
         toggle = action("Stop") {
             when { transcript.isNotBlank() -> { onText(transcript); window.dismiss() }; listening -> stop(); else -> start() }
         }
+        actionButton = toggle
         actions.addView(toggle, LinearLayout.LayoutParams(-2, dp(40)))
         body.addView(actions)
         window.setContentView(body)
@@ -133,9 +135,14 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
     fun setAssistantState(label: String, active: Boolean) {
         statusLabel?.text = label
         orbView?.setListening(active)
+        if (!active) {
+            transcript = ""
+            actionButton?.isEnabled = true
+            actionButton?.text = "Speak again"
+        }
     }
     fun close() {
-        statusLabel = null; orbView = null
+        statusLabel = null; orbView = null; actionButton = null
         recognizer?.cancel(); recognizer?.destroy(); recognizer = null
         listening = false; transcript = ""
         val current = dialog; dialog = null
