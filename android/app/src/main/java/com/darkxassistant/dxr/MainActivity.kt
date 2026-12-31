@@ -133,6 +133,7 @@ class MainActivity : ComponentActivity() {
             } catch (_: Exception) { auth = null }
         }
         createUi()
+        root.post { showFirstRunPermissionSetup() }
         auth?.addAuthStateListener { firebase ->
             job?.cancel(); active = null; chats.clear(); attachment = null; imageForLast = null
             renderChat()
@@ -726,6 +727,49 @@ class MainActivity : ComponentActivity() {
     private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) showVoicePopup() else toast("Microphone permission is required for voice input.")
     }
+    private val devicePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        val granted = result.count { it.value }
+        toast("$granted of ${result.size} requested permissions granted.")
+    }
+    private val assistantRoleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val manager = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) getSystemService(RoleManager::class.java) else null
+        toast(if (manager?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true)
+            "DARK X AI is now the default assistant." else "Default assistant was not changed.")
+    }
+    private fun requestedDevicePermissions(): Array<String> = buildList {
+        add(android.Manifest.permission.RECORD_AUDIO)
+        add(android.Manifest.permission.READ_CONTACTS)
+        add(android.Manifest.permission.CALL_PHONE)
+        add(android.Manifest.permission.SEND_SMS)
+        add(android.Manifest.permission.CAMERA)
+        add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+        if (android.os.Build.VERSION.SDK_INT >= 31) add(android.Manifest.permission.BLUETOOTH_CONNECT)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            add(android.Manifest.permission.POST_NOTIFICATIONS)
+            add(android.Manifest.permission.READ_MEDIA_IMAGES)
+        } else add(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+    }.toTypedArray()
+
+    private fun showFirstRunPermissionSetup() {
+        val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+        if (prefs.getBoolean("permissionSetupShown", false)) return
+        AlertDialog.Builder(this)
+            .setTitle("DARK X AI — Device access")
+            .setMessage("To use voice commands, contacts, calling, messages, camera, location, Bluetooth, notifications and photos, Android permission requests will appear now. You can deny any permission and enable it later in Settings. DARK X AI will not request unrestricted access to Android/data or Android/obb.")
+            .setPositiveButton("Continue") { _, _ ->
+                prefs.edit().putBoolean("permissionSetupShown", true).apply()
+                val missing = requestedDevicePermissions().filter {
+                    checkSelfPermission(it) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                }.toTypedArray()
+                if (missing.isNotEmpty()) devicePermissions.launch(missing)
+                else toast("All requested runtime permissions are already granted.")
+            }
+            .setNegativeButton("Later") { _, _ ->
+                prefs.edit().putBoolean("permissionSetupShown", true).apply()
+            }
+            .setCancelable(false)
+            .show()
+    }
     private fun openVoice() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
             showVoicePopup()
@@ -1207,8 +1251,16 @@ class MainActivity : ComponentActivity() {
             toast("DARK X AI is already the default assistant.")
             return
         }
-        try { startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 601) }
-        catch (_: Exception) { toast("Could not open the default assistant request.") }
+        try {
+            assistantRoleRequest.launch(manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT))
+        } catch (_: Exception) {
+            try {
+                startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS))
+            } catch (_: Exception) {
+                try { startActivity(Intent(Settings.ACTION_SETTINGS)) }
+                catch (_: Exception) { toast("Android assistant settings could not be opened on this device.") }
+            }
+        }
     }
 
     override fun onDestroy() {
