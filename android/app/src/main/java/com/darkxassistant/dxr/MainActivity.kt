@@ -815,11 +815,8 @@ class MainActivity : ComponentActivity() {
             ("tiktok" in text || "টিকটক" in text) -> "com.zhiliaoapp.musically"
             else -> null
         }
-        val isOpenCommand = text.startsWith("open ") || text.startsWith("launch ") ||
-            text.startsWith("ওপেন ") || text.startsWith("খুলো") || text.startsWith("চালু করো") ||
-            text.endsWith(" খোলো") || text.endsWith(" খুলো") || text.endsWith(" খুলে দাও") ||
-            text.endsWith(" চালু করো") || text.endsWith(" ওপেন করো") ||
-            text.startsWith("open ") || text.startsWith("start ")
+        val isOpenCommand = listOf("open ", " open", "launch ", " launch", "start ", " start",
+            "ওপেন", "খুল", "চালু কর").any { it in text }
         if (isOpenCommand) {
             return try {
                 when {
