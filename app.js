@@ -340,12 +340,32 @@ async function generate(chat) {
     chat.messages = chat.messages.slice(-100);
     save(chat);
     if (result.fallback) notice("The selected free model failed. Auto Free provided the response.");
-    if ($("auto-speak").checked || state.voiceReply) {
-      try { speak(result.content); } catch (error) { notice(error.message); }
+    const voiceMode = state.voiceReply;
+    if (voiceMode) {
+      $("voice-status").textContent = "Speaking";
+      $("voice-transcript").textContent = "DARK X AI is responding…";
+      $("voice-crystal").dataset.state = "speaking";
+    }
+    if ($("auto-speak").checked || voiceMode) {
+      try {
+        speak(result.content, () => {
+          if (voiceMode) {
+            $("voice-status").textContent = "Ready";
+            $("voice-transcript").textContent = "Tap the microphone to speak again";
+            $("voice-crystal").dataset.state = "completed";
+          }
+        });
+      } catch (error) { notice(error.message); }
     }
     state.voiceReply = false;
   } catch (error) {
+    const voiceMode = state.voiceReply;
     state.voiceReply = false;
+    if (voiceMode) {
+      $("voice-status").textContent = "Something went wrong";
+      $("voice-transcript").textContent = error.message;
+      $("voice-crystal").dataset.state = "idle";
+    }
     if (state.pending !== controller) return;
     notice(error.name === "AbortError" ? "Request timed out." : error.message);
     $("notice").append(" ", action("Retry", () => generate(chat)));
@@ -572,7 +592,11 @@ $("voice-use").onclick = () => {
   }
   $("prompt").value += ($("prompt").value ? " " : "") + voiceDraft.trim();
   state.voiceReply = true;
-  closeVoiceAssistant();
+  stopVoiceCapture();
+  $("voice-status").textContent = "Thinking";
+  $("voice-transcript").textContent = "DARK X AI is thinking…";
+  $("voice-crystal").dataset.state = "thinking";
+  $("voice-use").disabled = true;
   $("composer").requestSubmit();
 };
 
