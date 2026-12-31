@@ -40,6 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.net.URL
 
 class MainActivity : ComponentActivity() {
     private val gatewayPrefs get() = getSharedPreferences("gateway", MODE_PRIVATE)
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var attachmentLabel: TextView
     private lateinit var attachmentPreview: ImageView
+    private val providerLogoCache = mutableMapOf<String, android.graphics.Bitmap>()
     private var light = false
     private val bg get() = if (light) 0xfff4f6fc.toInt() else 0xff090d18.toInt()
     private val panel get() = if (light) 0xffe4e9f7.toInt() else 0xff141c2d.toInt()
@@ -278,6 +280,40 @@ class MainActivity : ComponentActivity() {
         }
     }
     private var modelError = ""
+    private fun providerDomain(provider: String): String {
+        val key = provider.lowercase()
+        return when {
+            "openai" in key || "chatgpt" in key -> "openai.com"
+            "anthropic" in key || "claude" in key -> "anthropic.com"
+            "google" in key || "gemini" in key -> "google.com"
+            "meta" in key || "llama" in key -> "meta.com"
+            "mistral" in key -> "mistral.ai"
+            "deepseek" in key -> "deepseek.com"
+            "qwen" in key || "alibaba" in key -> "qwen.ai"
+            "xai" in key || "grok" in key -> "x.ai"
+            "nvidia" in key -> "nvidia.com"
+            "microsoft" in key || "phi" in key -> "microsoft.com"
+            "cohere" in key -> "cohere.com"
+            "perplexity" in key -> "perplexity.ai"
+            "moonshot" in key || "kimi" in key -> "moonshot.ai"
+            "zhipu" in key || "glm" in key -> "z.ai"
+            "amazon" in key || "nova" in key -> "amazon.com"
+            "bytedance" in key || "doubao" in key -> "bytedance.com"
+            else -> ""
+        }
+    }
+    private fun loadProviderLogo(target: ImageView, provider: String) {
+        val domain = providerDomain(provider)
+        if (domain.isBlank()) return
+        lifecycleScope.launch(Dispatchers.IO) {
+            val bitmap = synchronized(providerLogoCache) { providerLogoCache[domain] } ?: runCatching {
+                URL("https://www.google.com/s2/favicons?domain=$domain&sz=64").openConnection().apply {
+                    connectTimeout = 5000; readTimeout = 5000
+                }.getInputStream().use { BitmapFactory.decodeStream(it) }
+            }.getOrNull()?.also { synchronized(providerLogoCache) { providerLogoCache[domain] = it } }
+            if (bitmap != null) withContext(Dispatchers.Main) { target.setImageBitmap(bitmap) }
+        }
+    }
     private fun modelDialog() {
         if (modelState != "Ready") {
             val configured = StagingGateway.normalize(gatewayUrl()) != null
@@ -347,20 +383,16 @@ class MainActivity : ComponentActivity() {
                     }
                     setPadding(dp(10), dp(9), dp(10), dp(9))
                 }
-                val mark = TextView(this@MainActivity).apply {
-                    text = initials
-                    textSize = 12f
-                    gravity = Gravity.CENTER
-                    setTypeface(typeface, Typeface.BOLD)
-                    setTextColor(0xffedf3ff.toInt())
-                    background = GradientDrawable(
-                        GradientDrawable.Orientation.TL_BR,
-                        intArrayOf(0xff526fc2.toInt(), 0xff7653a8.toInt())
-                    ).apply {
+                val mark = ImageView(this@MainActivity).apply {
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    setPadding(dp(5), dp(5), dp(5), dp(5))
+                    background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
+                        setColor(0xfff5f7ff.toInt())
                         setStroke(dp(1), 0x99c2d4ff.toInt())
                     }
                 }
+                loadProviderLogo(mark, provider)
                 item.addView(mark, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(11) })
                 val details = column().apply {
                     addView(label(if (model.id == "openrouter/free") "Auto · Free" else model.name, 14f).apply {
