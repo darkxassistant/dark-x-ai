@@ -13,13 +13,14 @@ export function startDictation(onText, onEnd, onError) {
   return recognition;
 }
 
-export function speak(text) {
+export function speak(text, onEnd) {
   if (!("speechSynthesis" in window)) throw new Error("Speech output is unavailable in this browser.");
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   const language = localStorage.getItem("dxr.speechLanguage") || "auto";
   if (language !== "auto") utterance.lang = language;
   utterance.rate = Number(localStorage.getItem("dxr.speechRate") || "1");
+  if (typeof onEnd === "function") utterance.onend = onEnd;
   window.speechSynthesis.speak(utterance);
 }
 
