@@ -599,14 +599,21 @@ $("profile-form").onsubmit = e => {
 $("model").addEventListener("change", updateProviderLogo);
 $("settings").onclick = () => $("settings-dialog").showModal();
 $("stop-speech").onclick = stopSpeaking;
+$("speech-language").onchange = () => localStorage.setItem("dxr.speechLanguage", $("speech-language").value);
+$("speech-rate").oninput = () => { $("speech-rate-value").textContent = Number($("speech-rate").value).toFixed(2).replace(/0$/, "") + "×"; localStorage.setItem("dxr.speechRate", $("speech-rate").value); };
 $("theme").onchange = () => { applyTheme($("theme").value); localStorage.setItem("dxr.theme", $("theme").value); };
 $("auto-speak").onchange = () => localStorage.setItem("dxr.speak", String($("auto-speak").checked));
 $("retry-sync").onclick = () => { if (state.user) { $("settings-dialog").close(); loadAccountChats(state.user); } };
 $("connection-info").textContent = secured ? "Authenticated gateway configured." : chatAvailable
   ? "Legacy development mode. The existing Worker does not verify Firebase tokens."
   : "Secure gateway not configured. See WEBSITE_SETUP.md to enable chat.";
-try { applyTheme(localStorage.getItem("dxr.theme")); $("auto-speak").checked = localStorage.getItem("dxr.speak") === "true"; }
-catch { applyTheme("dark"); }
+try {
+  applyTheme(localStorage.getItem("dxr.theme"));
+  $("auto-speak").checked = localStorage.getItem("dxr.speak") === "true";
+  $("speech-language").value = localStorage.getItem("dxr.speechLanguage") || "auto";
+  $("speech-rate").value = localStorage.getItem("dxr.speechRate") || "1";
+  $("speech-rate-value").textContent = Number($("speech-rate").value).toFixed(2).replace(/0$/, "") + "×";
+} catch { applyTheme("dark"); }
 $("retry-sync").hidden = false;
 state.chats = cachedChats(null); render(); initializeModels();
 createAccountService(user => loadAccountChats(user)).then(service => {
