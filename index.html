@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#090d18">
+  <meta name="description" content="DARK X AI — your multi-model AI workspace.">
+  <title>DARK X AI · Workspace</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vendor/highlight.css">
+  <script defer src="vendor/highlight.min.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-mark" viewBox="0 0 48 48"><path d="M5 7h11l27 34H32L5 7Zm27 0h11L29 24l-6-7 9-10ZM5 41l14-17 6 7-9 10H5Z" fill="currentColor"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 11.5a8 8 0 0 1-8 8H5l1.5-3.5A8 8 0 1 1 20 11.5Z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5m-3-13-2 16"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="m4 20 4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Zm10-14 4 4"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6m-5 3h4M8 14a7 7 0 1 1 8 0c-1 .7-1.5 1.7-1.5 2.5h-5c0-.8-.5-1.8-1.5-2.5Z"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-9-1v13c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v13"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 17 5-5 3 3 4-5 5 6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m-9 0 1 14h10l1-14M10 10v8m4-8v8"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="m8 12 7-7a4 4 0 0 1 6 6L11 21a6 6 0 0 1-8-8L13 3m-6 14a2 2 0 0 0 3 0l9-9"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-4 0h8"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="var(--panel)"/><circle cx="15" cy="17" r="2.5" fill="var(--panel)"/></symbol>
+  </svg>
+  <div class="app-shell">
+    <button id="scrim" class="scrim" aria-label="Close sidebar" hidden></button>
+    <aside id="sidebar" class="sidebar" aria-label="Chat sidebar">
+      <div class="brand">
+        <div class="brand-mark"><svg><use href="#i-mark"/></svg></div>
+        <div><strong>DARK X AI</strong><span>DXR WORKSPACE</span></div>
+        <button id="close-sidebar" class="icon-button mobile-only" aria-label="Close sidebar"><svg><use href="#i-close"/></svg></button>
+      </div>
+      <button id="new-chat" class="new-chat"><svg><use href="#i-plus"/></svg> New chat</button>
+      <div class="side-heading">WORKSPACE</div>
+      <div class="workspace-item"><svg><use href="#i-grid"/></svg> AI chat <span class="active-dot"></span></div>
+      <div class="history-heading"><span class="side-heading">RECENT CHATS</span><button id="clear-history" class="icon-button" title="Clear local history" aria-label="Clear local history"><svg><use href="#i-trash"/></svg></button></div>
+      <input id="history-search" class="history-search" type="search" placeholder="Search chats" aria-label="Search chat history">
+      <nav id="history" class="history" aria-label="Recent chats"></nav>
+      <div class="sidebar-bottom">
+        <button id="account" class="account"><span class="avatar"><svg><use href="#i-user"/></svg></span><span class="account-text"><strong id="account-name">Guest workspace</strong><small id="account-detail">Sign in to your account</small></span></button>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div class="top-title"><button id="open-sidebar" class="icon-button mobile-only" aria-label="Open sidebar" aria-expanded="false"><svg><use href="#i-menu"/></svg></button><span class="top-icon"><svg><use href="#i-chat"/></svg></span><div><strong>AI Chat</strong><small>Workspace</small></div></div>
+        <div class="model-picker">
+          <label for="model" class="sr-only">Select AI model</label>
+          <select id="model" class="model-native"><option value="openrouter/free">Auto · Free</option></select>
+          <button id="model-trigger" class="model-control floating-trigger" type="button" aria-haspopup="true" aria-expanded="false">
+            <img id="model-provider-logo" class="provider-logo" alt="" hidden><span id="model-provider-fallback" class="provider-fallback" hidden>AI</span>
+            <span class="model-trigger-name">Auto · Free</span><span class="model-chevron">⌄</span>
+          </button>
+          <div id="model-menu" class="model-menu" hidden>
+            <div class="model-menu-head"><span>Select a Free Model</span><span class="model-menu-hint">FLOATING SELECTOR</span></div>
+            <div id="model-menu-list" class="model-menu-list"></div>
+          </div>
+        </div>
+        <button id="settings" class="secondary" type="button" aria-label="Settings" title="Settings"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
+      </header>
+      <div id="scroll-area" class="scroll-area">
+        <section id="welcome" class="welcome">
+          <div class="hero-art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="hero-core"><svg><use href="#i-mark"/></svg></div></div>
+          <div class="eyebrow"><span></span> YOUR AI WORKSPACE <span></span></div>
+          <h1>What can I help you with?</h1>
+          <p class="intro">Your multi-model AI assistant for ideas, writing, and code.</p>
+          <div class="suggestions" aria-label="Prompt suggestions">
+            <button class="suggestion" data-prompt="Help me write a clean, efficient function."><span class="suggest-icon blue"><svg><use href="#i-code"/></svg></span><strong>Code assistance</strong><small>Write, debug, and explain code</small></button>
+            <button class="suggestion" data-prompt="Help me draft a clear and engaging piece of writing."><span class="suggest-icon violet"><svg><use href="#i-pen"/></svg></span><strong>Writing help</strong><small>Draft and refine your ideas</small></button>
+            <button class="suggestion" data-prompt="Brainstorm creative ideas with me for "><span class="suggest-icon violet"><svg><use href="#i-bulb"/></svg></span><strong>Brainstorm</strong><small>Explore fresh possibilities</small></button>
+            <button class="suggestion" data-prompt="Explain this topic in simple terms: "><span class="suggest-icon blue"><svg><use href="#i-book"/></svg></span><strong>Learn something</strong><small>Break down complex topics</small></button>
+          </div>
+        </section>
+        <section id="messages" class="messages" aria-label="Conversation" aria-live="polite" hidden></section>
+      </div>
+      <div class="composer-wrap">
+        <div class="composer-inner">
+          <div id="notice" class="notice" role="status" hidden></div>
+          <div id="attachment" class="attachment" hidden><img id="preview" alt="Selected image preview"><span id="attachment-name"></span><button id="remove-image" class="icon-button" aria-label="Remove image"><svg><use href="#i-close"/></svg></button></div>
+          <form id="composer" class="composer">
+            <label for="prompt" class="sr-only">Message DARK X AI</label>
+            <textarea id="prompt" rows="2" maxlength="20000" placeholder="Message DARK X AI…"></textarea>
+            <div class="composer-tools">
+              <div class="tool-left">
+                <input id="image-input" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,.pdf" hidden>
+                <button id="attach-image" type="button" class="attach-button" title="Attach an image or PDF"><svg><use href="#i-clip"/></svg><span>Attach</span></button>
+                <button id="dictate" type="button" class="attach-button voice-launch" aria-label="Open voice assistant" title="Open voice assistant"><svg><use href="#i-mic"/></svg><span class="tool-label">Voice</span></button>
+                <button id="web-search" type="button" class="attach-button" aria-pressed="false" title="Toggle web search"><svg><use href="#i-globe"/></svg><span>Web search</span></button>
+              </div>
+              <button id="send" type="submit" class="send-button" aria-label="Send message"><svg><use href="#i-send"/></svg></button>
+            </div>
+          </form>
+          <p class="disclaimer">AI can make mistakes. Check important information.</p>
+        </div>
+      </div>
+    </main>
+  </div>
+    <section id="voice-overlay" class="voice-overlay" hidden aria-label="DARK X AI Voice Assistant">
+      <button id="voice-close" class="voice-close" type="button" aria-label="Close voice assistant">×</button>
+      <div class="voice-stage">
+        <div class="dual-wave-crystal" id="voice-crystal" aria-hidden="true">
+          <svg viewBox="0 0 240 240" role="presentation">
+            <defs>
+              <linearGradient id="crystal-base" x1="15%" y1="5%" x2="85%" y2="100%"><stop stop-color="#8ceaff"/><stop offset=".34" stop-color="#237de8"/><stop offset=".68" stop-color="#4034a4"/><stop offset="1" stop-color="#bd8bff"/></linearGradient>
+              <linearGradient id="crystal-facet-a" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#c7faff"/><stop offset="1" stop-color="#3478e9"/></linearGradient>
+              <linearGradient id="crystal-facet-b" x1="1" y1="0" x2="0" y2="1"><stop stop-color="#9b8cff"/><stop offset="1" stop-color="#172b75"/></linearGradient>
+              <radialGradient id="crystal-glint"><stop stop-color="#fff" stop-opacity=".8"/><stop offset="1" stop-color="#a8eaff" stop-opacity="0"/></radialGradient>
+              <filter id="crystal-glow"><feGaussianBlur stdDeviation="9" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <ellipse class="crystal-shadow" cx="120" cy="211" rx="65" ry="9"/>
+            <g class="crystal-orbit"><ellipse cx="120" cy="120" rx="106" ry="39"/><ellipse cx="120" cy="120" rx="106" ry="39" transform="rotate(62 120 120)"/></g>
+            <g filter="url(#crystal-glow)">
+              <path class="crystal-shell" d="M120 20 187 57 211 121 174 187 120 216 57 184 28 120 56 56Z" fill="url(#crystal-base)"/>
+              <path d="M120 20 120 120 56 56Z" fill="url(#crystal-facet-a)"/><path d="M120 20 187 57 120 120Z" fill="#65c9ff" opacity=".65"/>
+              <path d="M187 57 211 121 120 120Z" fill="#4a7ef1" opacity=".75"/><path d="M211 121 174 187 120 120Z" fill="url(#crystal-facet-b)"/>
+              <path d="M174 187 120 216 120 120Z" fill="#6652ce" opacity=".8"/><path d="M120 216 57 184 120 120Z" fill="#293d9b" opacity=".85"/>
+              <path d="M57 184 28 120 120 120Z" fill="#2379cb" opacity=".8"/><path d="M28 120 56 56 120 120Z" fill="#83e6ff" opacity=".5"/>
+              <path d="M120 20 120 120 174 187 120 216 57 184 28 120 56 56Z" fill="none" stroke="#d7f6ff" stroke-opacity=".58" stroke-width="1.5"/>
+              <path d="M120 20 120 120 187 57M120 120 211 121M120 120 174 187M120 120 120 216M120 120 57 184M120 120 28 120M120 120 56 56" fill="none" stroke="#d9efff" stroke-opacity=".48" stroke-width="1.2"/>
+              <ellipse cx="93" cy="69" rx="38" ry="25" fill="url(#crystal-glint)" opacity=".6"/>
+            </g>
+          </svg>
+        </div>
+        <div class="voice-wave voice-wave-left" aria-hidden="true"></div><div class="voice-wave voice-wave-right" aria-hidden="true"></div>
+        <p id="voice-status" class="voice-status">Ready when you are</p>
+        <p id="voice-transcript" class="voice-transcript" aria-live="polite">Tap the microphone to speak</p>
+        <div class="voice-actions">
+          <button id="voice-mic" class="voice-mic" type="button" aria-label="Start listening"><svg><use href="#i-mic"/></svg></button>
+          <button id="voice-use" class="voice-use" type="button" disabled>Send &amp; listen</button>
+        </div>
+        <span class="voice-footnote">DARK X AI · VOICE</span>
+      </div>
+    </section>
+  <dialog id="auth-dialog" class="dialog">
+    <div class="dialog-head"><h2>Account</h2><button class="icon-button" data-close="auth-dialog" aria-label="Close account dialog"><svg><use href="#i-close"/></svg></button></div>
+    <p id="auth-description">Sign in with Firebase to use your account on this device.</p>
+    <p id="auth-message" class="auth-message" role="status"></p>
+    <div id="auth-controls" hidden>
+      <button id="google-login" class="secondary full">Continue with Google</button>
+      <div class="divider">or email</div>
+      <form id="email-form">
+        <label>Email<input id="email" type="email" autocomplete="email" required></label>
+        <label>Password<input id="password" type="password" autocomplete="current-password" minlength="6" required></label>
+        <button id="email-submit" class="primary full" type="submit">Sign in</button>
+      </form>
+      <div class="auth-links"><button id="toggle-mode" class="text-button">Create account</button><button id="reset-password" class="text-button">Reset password</button></div>
+    </div>
+    <button id="sign-out" class="secondary full" hidden>Sign out</button>
+    <form id="profile-form" hidden><label>Display name<input id="display-name" maxlength="80" required></label><button class="secondary full">Save profile</button></form>
+  </dialog>
+  <dialog id="settings-dialog" class="dialog settings-dialog">
+    <div class="dialog-head"><div><p class="settings-kicker">DARK X AI · PREFERENCES</p><h2>Settings</h2></div><button class="icon-button" data-close="settings-dialog" aria-label="Close settings"><svg><use href="#i-close"/></svg></button></div>
+    <section class="settings-section">
+      <div class="settings-section-title"><span class="settings-section-icon">◐</span><div><strong>Appearance</strong><small>Personalize your workspace</small></div></div>
+      <label class="settings-control"><span>Color theme<small>Choose how DARK X AI looks</small></span><select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+    </section>
+    <section class="settings-section">
+      <div class="settings-section-title"><span class="settings-section-icon">♫</span><div><strong>Voice & speech</strong><small>Configure spoken responses</small></div></div>
+      <label class="settings-control"><span>Read responses aloud<small>Automatically speak assistant replies</small></span><input id="auto-speak" type="checkbox"></label>
+      <label class="settings-control"><span>Speech language<small>Used for spoken replies</small></span><select id="speech-language"><option value="auto">Automatic</option><option value="bn-BD">বাংলা</option><option value="en-US">English</option></select></label>
+      <label class="settings-control settings-range"><span>Speech speed<small><output id="speech-rate-value">1.0×</output></small></span><input id="speech-rate" type="range" min="0.75" max="1.25" step="0.05" value="1"></label>
+      <div class="settings-info"><strong>Wake phrase · Hey DARK X AI</strong><small>Wake-word activation is not enabled yet. Voice currently starts when you tap the microphone.</small></div>
+    </section>
+    <section class="settings-section">
+      <div class="settings-section-title"><span class="settings-section-icon">⌁</span><div><strong>Account & connection</strong><small>Sync and service status</small></div></div>
+      <p id="connection-info" class="settings-connection"></p>
+      <button id="retry-sync" class="secondary full" hidden>Retry history sync</button>
+      <button id="stop-speech" class="secondary full">Stop speaking</button>
+    </section>
+  </dialog>
+  <dialog id="paid-dialog" class="dialog">
+    <div class="dialog-head"><h2>Use a paid model?</h2><button class="icon-button" data-close="paid-dialog" aria-label="Cancel"><svg><use href="#i-close"/></svg></button></div>
+    <p id="paid-description"></p><div class="dialog-actions"><button id="cancel-paid" class="secondary">Cancel</button><button id="confirm-paid" class="primary">Use model</button></div>
+  </dialog>
+</body>
+</html>

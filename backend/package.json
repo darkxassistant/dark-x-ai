@@ -1,0 +1,18 @@
+{
+  "name": "dxr-secure-gateway",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "build": "cf build",
+    "dev:local": "node dev-local.mjs",
+    "test:runtime": "node qa/runtime-check.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
+    "cf": "1.4.0",
+    "miniflare": "5.20261217.1",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}
