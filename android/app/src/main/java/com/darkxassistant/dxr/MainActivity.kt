@@ -304,7 +304,7 @@ class MainActivity : ComponentActivity() {
             background = GradientDrawable(
                 GradientDrawable.Orientation.LEFT_RIGHT,
                 intArrayOf(0x552b4268, 0x443b2d61)
-            ).apply { cornerRadius = dp(13).toFloat(); setStroke(dp(1), 0x557f9cff) }
+            ).apply { cornerRadius = dp(13).toFloat(); setStroke(dp(1), 0x557f9cff.toInt()) }
             setPadding(dp(14), dp(11), dp(14), dp(11))
         }
         val list = ListView(this).apply {
@@ -343,7 +343,7 @@ class MainActivity : ComponentActivity() {
                         intArrayOf(0x552b456b, 0x443b2d60)
                     ).apply {
                         cornerRadius = dp(15).toFloat()
-                        setStroke(dp(1), if (model.id == selected) 0xaa9bb8ff.toInt() else 0x447e9fff)
+                        setStroke(dp(1), if (model.id == selected) 0xaa9bb8ff.toInt() else 0x447e9fff.toInt())
                     }
                     setPadding(dp(10), dp(9), dp(10), dp(9))
                 }
