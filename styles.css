@@ -290,3 +290,8 @@ html[data-theme="light"] .model-option.selected .model-option-check { color:#fff
 html[data-theme="light"] .model-chevron { color:#52617a; }
 html[data-theme="light"] .new-chat { color:#fff; }
 html[data-theme="light"] .composer { border-color:var(--line); }
+
+#voice-crystal[data-state="thinking"] .crystal-orbit { animation-duration:2.2s; stroke-width:2; }
+#voice-crystal[data-state="speaking"] .crystal-orbit { animation-duration:1.4s; }
+#voice-crystal[data-state="speaking"] ~ .voice-wave { opacity:1; animation-duration:.32s; }
+#voice-crystal[data-state="completed"] { animation-duration:7s; }
