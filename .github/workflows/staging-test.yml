@@ -35,6 +35,11 @@ jobs:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
       - name: Run Android tests, lint and build staging APK
         working-directory: android
+        env:
+          DXR_FIREBASE_API_KEY: ${{ secrets.DXR_FIREBASE_API_KEY }}
+          DXR_FIREBASE_ANDROID_APP_ID: ${{ secrets.DXR_FIREBASE_ANDROID_APP_ID }}
+          DXR_FIREBASE_PROJECT_ID: ${{ secrets.DXR_FIREBASE_PROJECT_ID }}
+          DXR_FIREBASE_WEB_CLIENT_ID: ${{ secrets.DXR_FIREBASE_WEB_CLIENT_ID }}
         run: |
           chmod +x ./gradlew
           ./gradlew testDebugUnitTest lintDebug assembleDebug
