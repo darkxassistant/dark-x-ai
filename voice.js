@@ -17,6 +17,9 @@ export function speak(text) {
   if (!("speechSynthesis" in window)) throw new Error("Speech output is unavailable in this browser.");
   window.speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
+  const language = localStorage.getItem("dxr.speechLanguage") || "auto";
+  if (language !== "auto") utterance.lang = language;
+  utterance.rate = Number(localStorage.getItem("dxr.speechRate") || "1");
   window.speechSynthesis.speak(utterance);
 }
 
