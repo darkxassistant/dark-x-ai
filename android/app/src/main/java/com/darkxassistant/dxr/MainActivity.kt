@@ -783,8 +783,21 @@ class MainActivity : ComponentActivity() {
             catch (_: Exception) { speakLocal("Could not open the phone dialer."); true }
         }
         if ((text.startsWith("text ") || text.startsWith("message ") || text.startsWith("মেসেজ ")) && number != null) {
-            return try { startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))); speakLocal("Opening messages."); true }
-            catch (_: Exception) { speakLocal("Could not open messages."); true }
+            return try {
+                val body = cleaned.substringAfter(number, "").trim()
+                startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number")).apply {
+                    if (body.isNotBlank()) putExtra("sms_body", body)
+                })
+                speakLocal("Opening messages.")
+                true
+            } catch (_: Exception) { speakLocal("Could not open messages."); true }
+        }
+        if (("whatsapp" in text || "হোয়াটসঅ্যাপ" in text || "হোয়াটসঅ্যাপ" in text) && number != null) {
+            return try {
+                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$number")))
+                speakLocal("Opening the WhatsApp chat.")
+                true
+            } catch (_: Exception) { speakLocal("Could not open that WhatsApp chat."); true }
         }
 
         val app = when {
