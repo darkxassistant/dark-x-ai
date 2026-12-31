@@ -33,6 +33,24 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+      - name: Verify required Firebase staging secrets
+        env:
+          DXR_FIREBASE_API_KEY: ${{ secrets.DXR_FIREBASE_API_KEY }}
+          DXR_FIREBASE_ANDROID_APP_ID: ${{ secrets.DXR_FIREBASE_ANDROID_APP_ID }}
+          DXR_FIREBASE_PROJECT_ID: ${{ secrets.DXR_FIREBASE_PROJECT_ID }}
+          DXR_FIREBASE_WEB_CLIENT_ID: ${{ secrets.DXR_FIREBASE_WEB_CLIENT_ID }}
+        run: |
+          missing=0
+          for name in DXR_FIREBASE_API_KEY DXR_FIREBASE_ANDROID_APP_ID DXR_FIREBASE_PROJECT_ID DXR_FIREBASE_WEB_CLIENT_ID; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing GitHub Actions secret: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "Add the four required Firebase staging secrets in repository Settings > Secrets and variables > Actions."
+            exit 1
+          fi
       - name: Run Android tests, lint and build staging APK
         working-directory: android
         env:
