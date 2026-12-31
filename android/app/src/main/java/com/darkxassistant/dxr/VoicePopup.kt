@@ -27,6 +27,8 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
     private var listening = false
     private var transcript = ""
     private var dialog: Dialog? = null
+    private var statusLabel: TextView? = null
+    private var orbView: VoiceOrb? = null
 
     fun show() {
         if (dialog?.isShowing == true) return
@@ -40,6 +42,7 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
             setBackgroundColor(Color.TRANSPARENT)
         }
         val orb = VoiceOrb(activity)
+        orbView = orb
         val orbHeight = 116
         body.addView(orb, LinearLayout.LayoutParams(dp(150), dp(orbHeight)))
         val title = TextView(activity).apply {
@@ -53,6 +56,7 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
             setTextColor(0xffedf2ff.toInt()); setPadding(0, dp(2), 0, dp(3))
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        statusLabel = status
         body.addView(status)
         val actions = LinearLayout(activity).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
         fun action(label: String, click: () -> Unit) = Button(activity).apply {
@@ -126,7 +130,12 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
         window.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
         start()
     }
+    fun setAssistantState(label: String, active: Boolean) {
+        statusLabel?.text = label
+        orbView?.setListening(active)
+    }
     fun close() {
+        statusLabel = null; orbView = null
         recognizer?.cancel(); recognizer?.destroy(); recognizer = null
         listening = false; transcript = ""
         val current = dialog; dialog = null
