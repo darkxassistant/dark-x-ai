@@ -724,8 +724,24 @@ class MainActivity : ComponentActivity() {
     }
 
     private var voicePopup: VoicePopup? = null
+    private var afterPermissionGranted: (() -> Unit)? = null
     private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) showVoicePopup() else toast("Microphone permission is required for voice input.")
+        if (granted) afterPermissionGranted?.invoke()
+        else toast("Permission denied. You can enable it later in Android Settings → Apps → DARK X AI → Permissions.")
+        afterPermissionGranted = null
+    }
+    private fun requestPermissionIfNeeded(permission: String, purpose: String, onGranted: () -> Unit) {
+        if (checkSelfPermission(permission) == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            onGranted()
+            return
+        }
+        afterPermissionGranted = onGranted
+        AlertDialog.Builder(this)
+            .setTitle("Permission needed")
+            .setMessage("DARK X AI needs this permission for $purpose. Android will ask you to allow it. You can deny it, but this feature will not work.")
+            .setPositiveButton("Allow") { _, _ -> microphonePermission.launch(permission) }
+            .setNegativeButton("Not now") { _, _ -> afterPermissionGranted = null }
+            .show()
     }
     private val devicePermissions = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
         val granted = result.count { it.value }
@@ -771,9 +787,9 @@ class MainActivity : ComponentActivity() {
             .show()
     }
     private fun openVoice() {
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        requestPermissionIfNeeded(android.Manifest.permission.RECORD_AUDIO, "voice commands and speech recognition") {
             showVoicePopup()
-        else microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO)
+        }
     }
     private fun showVoicePopup() {
         voicePopup?.close()
