@@ -30,6 +30,29 @@ function icon(name) {
   svg.setAttribute("aria-hidden", "true");
   return svg;
 }
+function providerDomain(model) {
+  const key = String(model?.provider || model?.id?.split("/")[0] || "").toLowerCase();
+  const known = [
+    [/openai|chatgpt/, "openai.com"], [/anthropic|claude/, "anthropic.com"],
+    [/google|gemini|deepmind/, "google.com"], [/meta|llama/, "meta.com"],
+    [/mistral/, "mistral.ai"], [/deepseek/, "deepseek.com"],
+    [/qwen|alibaba/, "qwen.ai"], [/xai|grok/, "x.ai"],
+    [/nvidia/, "nvidia.com"], [/microsoft|phi/, "microsoft.com"],
+    [/cohere/, "cohere.com"], [/perplexity/, "perplexity.ai"],
+    [/moonshot|kimi/, "moonshot.ai"], [/zhipu|glm/, "z.ai"],
+    [/amazon|nova/, "amazon.com"], [/bytedance|doubao/, "bytedance.com"]
+  ];
+  return known.find(([pattern]) => pattern.test(key))?.[1] || "";
+}
+function updateProviderLogo() {
+  const image = $("model-provider-logo");
+  const model = state.models.get($("model").value);
+  const domain = providerDomain(model);
+  if (!domain) { image.hidden = true; image.removeAttribute("src"); return; }
+  image.src = "https://www.google.com/s2/favicons?domain=" + domain + "&sz=64";
+  image.hidden = false;
+  image.onerror = () => { image.hidden = true; };
+}
 function notice(text = "") {
   $("notice").textContent = text;
   $("notice").hidden = !text;
@@ -305,15 +328,14 @@ async function initializeModels() {
       state.models.set(model.id, model);
       if (model.id === autoModel) continue;
       const provider = String(model.provider || model.id.split("/")[0] || "AI").trim();
-      const providerMark = provider.split(/[\\s-]+/).filter(Boolean).slice(0, 2)
-        .map(part => part[0].toUpperCase()).join("") || "AI";
-      const option = node("option", "", providerMark + "  " + model.name + " · " + provider +
+      const option = node("option", "", model.name + " · " + provider +
         (model.capabilities.image ? " · Vision" : ""));
       option.value = model.id;
       (model.free ? free : paid).append(option);
     }
     if (free.children.length) $("model").append(free);
     if (paid.children.length) $("model").append(paid);
+    updateProviderLogo();
   } catch { notice("Model catalog unavailable. Auto Free may still work."); }
 }
 async function loadAccountChats(user) {
@@ -482,6 +504,7 @@ $("profile-form").onsubmit = e => {
     await state.service.updateName(name); $("account-name").textContent = name;
   }, false).then(() => { if (!$("auth-message").textContent) $("auth-message").textContent = "Profile saved."; });
 };
+$("model").addEventListener("change", updateProviderLogo);
 $("settings").onclick = () => $("settings-dialog").showModal();
 $("stop-speech").onclick = stopSpeaking;
 $("theme").onchange = () => { applyTheme($("theme").value); localStorage.setItem("dxr.theme", $("theme").value); };
