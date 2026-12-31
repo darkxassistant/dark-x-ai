@@ -159,13 +159,25 @@
     <button id="sign-out" class="secondary full" hidden>Sign out</button>
     <form id="profile-form" hidden><label>Display name<input id="display-name" maxlength="80" required></label><button class="secondary full">Save profile</button></form>
   </dialog>
-  <dialog id="settings-dialog" class="dialog">
-    <div class="dialog-head"><h2>Settings</h2><button class="icon-button" data-close="settings-dialog" aria-label="Close settings"><svg><use href="#i-close"/></svg></button></div>
-    <label>Theme<select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
-    <label><input id="auto-speak" type="checkbox"> Read responses aloud</label>
-    <p id="connection-info"></p>
-    <button id="retry-sync" class="secondary full" hidden>Retry history sync</button>
-    <button id="stop-speech" class="secondary full">Stop speaking</button>
+  <dialog id="settings-dialog" class="dialog settings-dialog">
+    <div class="dialog-head"><div><p class="settings-kicker">DARK X AI · PREFERENCES</p><h2>Settings</h2></div><button class="icon-button" data-close="settings-dialog" aria-label="Close settings"><svg><use href="#i-close"/></svg></button></div>
+    <section class="settings-section">
+      <div class="settings-section-title"><span class="settings-section-icon">◐</span><div><strong>Appearance</strong><small>Personalize your workspace</small></div></div>
+      <label class="settings-control"><span>Color theme<small>Choose how DARK X AI looks</small></span><select id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></label>
+    </section>
+    <section class="settings-section">
+      <div class="settings-section-title"><span class="settings-section-icon">♫</span><div><strong>Voice & speech</strong><small>Configure spoken responses</small></div></div>
+      <label class="settings-control"><span>Read responses aloud<small>Automatically speak assistant replies</small></span><input id="auto-speak" type="checkbox"></label>
+      <label class="settings-control"><span>Speech language<small>Used for spoken replies</small></span><select id="speech-language"><option value="auto">Automatic</option><option value="bn-BD">বাংলা</option><option value="en-US">English</option></select></label>
+      <label class="settings-control settings-range"><span>Speech speed<small><output id="speech-rate-value">1.0×</output></small></span><input id="speech-rate" type="range" min="0.75" max="1.25" step="0.05" value="1"></label>
+      <div class="settings-info"><strong>Wake phrase · Hey DARK X AI</strong><small>Wake-word activation is not enabled yet. Voice currently starts when you tap the microphone.</small></div>
+    </section>
+    <section class="settings-section">
+      <div class="settings-section-title"><span class="settings-section-icon">⌁</span><div><strong>Account & connection</strong><small>Sync and service status</small></div></div>
+      <p id="connection-info" class="settings-connection"></p>
+      <button id="retry-sync" class="secondary full" hidden>Retry history sync</button>
+      <button id="stop-speech" class="secondary full">Stop speaking</button>
+    </section>
   </dialog>
   <dialog id="paid-dialog" class="dialog">
     <div class="dialog-head"><h2>Use a paid model?</h2><button class="icon-button" data-close="paid-dialog" aria-label="Cancel"><svg><use href="#i-close"/></svg></button></div>
