@@ -309,3 +309,56 @@ html[data-theme="light"] .settings-info { background: #edf2fb; border-color: #c7
 html[data-theme="light"] .dialog input,
 html[data-theme="light"] .history-search,
 html[data-theme="light"] .dialog select { color: #17213a; background: #ffffff; border-color: #bfcde2; }
+
+
+/* ChatGPT-inspired settings panel: calm hierarchy, flat grouped rows */
+.settings-dialog {
+  width:min(760px,calc(100% - 24px));
+  max-height:min(86vh,820px);
+  overflow-y:auto;
+  padding:26px 30px;
+  border:1px solid var(--line);
+  border-radius:18px;
+  background:var(--panel);
+  box-shadow:0 28px 90px #0005;
+}
+.settings-dialog .dialog-head {
+  position:sticky; top:-26px; z-index:2;
+  margin:-2px -4px 14px;
+  padding:8px 4px 16px;
+  background:var(--panel);
+  border-bottom:1px solid var(--line);
+}
+.settings-dialog .dialog-head h2 { font-size:23px; letter-spacing:-.025em; }
+.settings-section { padding:20px 2px; border-top:1px solid var(--line); }
+.settings-section:first-of-type { border-top:0; }
+.settings-section-title { gap:12px; margin-bottom:14px; }
+.settings-section-icon { width:32px; height:32px; border-radius:10px; }
+.settings-section-title strong { font-size:14px; font-weight:650; }
+.settings-control {
+  min-height:58px;
+  margin:0 !important;
+  padding:12px 4px;
+  border:0;
+  border-top:1px solid var(--line);
+  border-radius:0;
+  background:transparent;
+}
+.settings-control > span { font-size:13px; font-weight:550; }
+.settings-control small { font-size:11px; }
+.settings-control select { border:1px solid var(--line); border-radius:9px; padding:8px 30px 8px 10px; background:var(--raised); color:var(--text); }
+.settings-control input[type="checkbox"] { width:18px; height:18px; }
+.settings-control input[type="range"] { max-width:150px; }
+.settings-info { margin-top:12px; border-radius:11px; }
+.settings-connection { border:1px solid var(--line); }
+html[data-theme="light"] .settings-dialog { background:#fff; border-color:#d9e1ed; box-shadow:0 28px 90px #26364d24; }
+html[data-theme="light"] .settings-dialog .dialog-head { background:#fff; }
+html[data-theme="light"] .settings-section,
+html[data-theme="light"] .settings-control { border-color:#e1e7f0; }
+html[data-theme="light"] .settings-control select { background:#f7f9fc; border-color:#cbd5e3; color:#172033; }
+@media(max-width:600px) {
+  .settings-dialog { width:calc(100% - 16px); max-height:90vh; padding:18px 18px 22px; border-radius:16px; }
+  .settings-dialog .dialog-head { top:-18px; margin-top:-2px; }
+  .settings-section { padding:16px 0; }
+  .settings-control { gap:10px; }
+}
