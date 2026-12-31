@@ -6,7 +6,6 @@ import android.app.Dialog
 import android.content.Context
 import android.graphics.*
 import android.graphics.drawable.ColorDrawable
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -20,7 +19,7 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-/** A window-sized voice composer. Recording ends when the window closes. */
+/** Floating Dual Wave crystal voice surface; the window itself stays transparent. */
 class VoicePopup(private val activity: Activity, private val onText: (String) -> Unit) {
     private fun dp(n: Int) = (n * activity.resources.displayMetrics.density).toInt()
     private var recognizer: SpeechRecognizer? = null
@@ -34,108 +33,96 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
         window.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         dialog = window
         val body = LinearLayout(activity).apply {
-            orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(20), dp(14), dp(20), dp(18))
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xff192841.toInt(), 0xff101727.toInt(), 0xff201a35.toInt())).apply {
-                cornerRadius = dp(28).toFloat()
-                setStroke(dp(1), 0xff465c91.toInt())
-            }
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(12), dp(8), dp(12), dp(20))
+            setBackgroundColor(Color.TRANSPARENT)
         }
         val orb = VoiceOrb(activity)
-        val orbHeight = if (activity.resources.configuration.screenHeightDp < 500) 70 else 110
+        val orbHeight = if (activity.resources.configuration.screenHeightDp < 500) 170 else 245
         body.addView(orb, LinearLayout.LayoutParams(-1, dp(orbHeight)))
         val title = TextView(activity).apply {
-            text = "DARK X AI Voice"; textSize = 19f; gravity = Gravity.CENTER
-            setTextColor(0xffedf2ff.toInt()); typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            text = "DARK X AI"; textSize = 12f; gravity = Gravity.CENTER
+            setTextColor(0xff8da9d4.toInt()); letterSpacing = .22f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         body.addView(title)
         val status = TextView(activity).apply {
-            text = "Preparing microphone…"; textSize = 14f; gravity = Gravity.CENTER
-            setTextColor(0xffb3c3e5.toInt()); setPadding(0, dp(10), 0, dp(10))
-            maxLines = 3; ellipsize = android.text.TextUtils.TruncateAt.END
+            text = "Ready when you are"; textSize = 20f; gravity = Gravity.CENTER
+            setTextColor(0xffedf2ff.toInt()); setPadding(0, dp(8), 0, dp(6))
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         body.addView(status)
-        val actions = LinearLayout(activity).apply { gravity = Gravity.CENTER }
+        val actions = LinearLayout(activity).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) }
         fun action(label: String, click: () -> Unit) = Button(activity).apply {
-            text = label; isAllCaps = false; setTextColor(Color.WHITE)
-            background = GradientDrawable().apply { setColor(0xff304575.toInt()); cornerRadius = dp(18).toFloat() }
+            text = label; isAllCaps = false; setTextColor(0xffedf2ff.toInt())
+            background = GradientDrawable().apply {
+                setColor(0xff182943.toInt()); cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), 0xff668fce.toInt())
+            }
             setOnClickListener { click() }
         }
-        val cancel = action("Cancel") { window.dismiss() }
-        actions.addView(cancel, LinearLayout.LayoutParams(-2, dp(44)).apply { marginEnd = dp(8) })
+        val cancel = action("Close") { window.dismiss() }
+        actions.addView(cancel, LinearLayout.LayoutParams(-2, dp(46)).apply { marginEnd = dp(10) })
         lateinit var toggle: Button
         fun stop() {
             if (listening) {
                 listening = false; orb.setListening(false)
-                toggle.isEnabled = false
-                recognizer?.stopListening(); status.text = "Finishing…"
+                toggle.isEnabled = false; recognizer?.stopListening(); status.text = "Finishing…"
             }
         }
         fun start() {
             if (!SpeechRecognizer.isRecognitionAvailable(activity)) {
-                status.text = "Speech recognition is unavailable on this device."; return
+                status.text = "Speech recognition is unavailable."; return
             }
             try {
                 if (recognizer == null) recognizer = SpeechRecognizer.createSpeechRecognizer(activity)
                 recognizer?.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) {
-                        status.text = "Listening…"; orb.setListening(true)
-                    }
+                    override fun onReadyForSpeech(params: Bundle?) { status.text = "Listening…"; orb.setListening(true) }
                     override fun onBeginningOfSpeech() {}
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() { orb.setListening(false) }
                     override fun onError(error: Int) {
-                        listening = false; orb.setListening(false); toggle.isEnabled = true; toggle.text = "Start again"
-                        status.text = when (error) {
-                            SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "Microphone permission is required."
-                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "No speech detected. Try again."
-                            else -> "Speech recognition failed. Try again."
-                        }
+                        listening = false; orb.setListening(false); toggle.isEnabled = true; toggle.text = "Try again"
+                        status.text = if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS)
+                            "Microphone permission is required." else "Could not hear that. Try again."
                     }
                     override fun onResults(results: Bundle?) {
                         listening = false; orb.setListening(false); toggle.isEnabled = true
                         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                        if (!text.isNullOrBlank()) {
-                            transcript = text; status.text = text; toggle.text = "Use text"
-                        } else { status.text = "No speech detected."; toggle.text = "Start again" }
+                        if (!text.isNullOrBlank()) { transcript = text; status.text = text; toggle.text = "Use text" }
+                        else { status.text = "No speech detected."; toggle.text = "Try again" }
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
                         partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()?.let { status.text = it }
                     }
                     override fun onEvent(eventType: Int, params: Bundle?) {}
                 })
-                transcript = ""; listening = true; toggle.text = "Stop"; status.text = "Listening…"
-                orb.setListening(true)
+                transcript = ""; listening = true; toggle.text = "Stop"; status.text = "Listening…"; orb.setListening(true)
                 recognizer?.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                     putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                     putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 })
             } catch (_: Exception) {
-                listening = false; orb.setListening(false); status.text = "Could not start microphone."; toggle.text = "Start again"
+                listening = false; orb.setListening(false); status.text = "Could not start microphone."; toggle.text = "Try again"
             }
         }
         toggle = action("Stop") {
-            when {
-                transcript.isNotBlank() -> { onText(transcript); window.dismiss() }
-                listening -> stop()
-                else -> start()
-            }
+            when { transcript.isNotBlank() -> { onText(transcript); window.dismiss() }; listening -> stop(); else -> start() }
         }
-        actions.addView(toggle, LinearLayout.LayoutParams(-2, dp(44)))
+        actions.addView(toggle, LinearLayout.LayoutParams(-2, dp(46)))
         body.addView(actions)
         window.setContentView(body)
         window.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(.35f); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setGravity(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL)
+            setDimAmount(.22f); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setGravity(Gravity.CENTER)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         }
         window.setOnDismissListener { close() }
         window.show()
-        val width = min(activity.resources.displayMetrics.widthPixels - dp(24), dp(420))
-        window.window?.setLayout(width, WindowManager.LayoutParams.WRAP_CONTENT)
+        window.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         start()
     }
     fun close() {
@@ -147,7 +134,7 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
     }
 }
 
-/** Layered animated glass sphere with luminous flowing ribbons. */
+/** Animated faceted crystal with intersecting orbital ribbons and dual audio waves. */
 private class VoiceOrb(context: Context) : View(context) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var phase = 0f
@@ -157,9 +144,10 @@ private class VoiceOrb(context: Context) : View(context) {
     fun setListening(value: Boolean) {
         active = value
         animator?.cancel(); animator = null
-        if (value && ValueAnimator.areAnimatorsEnabled()) {
+        if (ValueAnimator.areAnimatorsEnabled()) {
             animator = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
-                duration = 3000; repeatCount = ValueAnimator.INFINITE
+                duration = if (value) 850 else 4200
+                repeatCount = ValueAnimator.INFINITE
                 addUpdateListener { phase = it.animatedValue as Float; invalidate() }
                 start()
             }
@@ -170,49 +158,59 @@ private class VoiceOrb(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val cx = width / 2f; val cy = height / 2f
-        val r = min(width * .22f, height * .39f)
+        val r = min(width * .27f, height * .34f)
         if (r <= 0) return
         canvas.save(); canvas.translate(cx, cy)
-        paint.style = Paint.Style.FILL; paint.color = Color.WHITE
-        paint.shader = RadialGradient(0f, 0f, r * 1.5f,
-            intArrayOf(0x776a8fff, 0x446d59ff, 0x006b5cff), floatArrayOf(0f,.65f,1f), Shader.TileMode.CLAMP)
-        canvas.drawCircle(0f, 0f, r * 1.5f, paint)
-        paint.shader = LinearGradient(-r, -r, r, r,
-            intArrayOf(0xffb9efff.toInt(), 0xff4985ff.toInt(), 0xff7851d9.toInt(), 0xff221c64.toInt()),
-            null, Shader.TileMode.CLAMP)
-        canvas.drawCircle(0f, 0f, r, paint)
-        canvas.save()
-        val clip = Path().apply { addCircle(0f, 0f, r, Path.Direction.CW) }
-        canvas.clipPath(clip)
-        for (i in 0..2) {
-            val path = Path()
-            for (step in 0..80) {
-                val x = -r + 2 * r * step / 80f
-                val y = r * ((i - 1) * .40f + .30f * sin(step / 80.0 * Math.PI * 2 + phase + i * .8).toFloat())
-                if (step == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            }
-            paint.shader = LinearGradient(-r, 0f, r, 0f,
-                intArrayOf(0x0044e5ff, 0xffaaf5ff.toInt(), 0xffd3a4ff.toInt(), 0x00785cff),
-                null, Shader.TileMode.CLAMP)
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = r * (.07f + i * .018f)
-            paint.strokeCap = Paint.Cap.ROUND
-            canvas.drawPath(path, paint)
+        paint.style = Paint.Style.FILL
+        paint.shader = RadialGradient(0f, 0f, r * 1.65f,
+            intArrayOf(0x554aaaff, 0x223f6dff, 0x004f48ff), null, Shader.TileMode.CLAMP)
+        canvas.drawCircle(0f, 0f, r * 1.65f, paint)
+        paint.shader = null; paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(1.2f)
+        paint.color = 0x9988dfff.toInt()
+        canvas.save(); canvas.rotate(phase * 28f)
+        canvas.drawOval(-r * 1.62f, -r * .48f, r * 1.62f, r * .48f, paint)
+        paint.color = 0x997f78ff.toInt(); canvas.rotate(65f)
+        canvas.drawOval(-r * 1.62f, -r * .48f, r * 1.62f, r * .48f, paint)
+        canvas.restore()
+        val path = Path().apply {
+            moveTo(0f, -r); lineTo(r * .78f, -r * .55f); lineTo(r, 0f)
+            lineTo(r * .68f, r * .72f); lineTo(0f, r); lineTo(-r * .76f, r * .68f)
+            lineTo(-r, 0f); lineTo(-r * .72f, -r * .66f); close()
         }
         paint.style = Paint.Style.FILL
-        paint.shader = RadialGradient(-r * .38f, -r * .48f, r * .8f,
-            0x99ffffff.toInt(), 0x00ffffff, Shader.TileMode.CLAMP)
-        canvas.drawCircle(0f, 0f, r, paint)
-        canvas.restore()
-        paint.shader = null; paint.style = Paint.Style.STROKE; paint.strokeWidth = r * .025f
-        paint.color = 0x99c2d8ff.toInt(); canvas.drawCircle(0f, 0f, r, paint)
-        paint.style = Paint.Style.FILL
-        if (active) for (i in 0..3) {
-            val x = r * (1.45f + i * .22f)
-            val h = r * (.10f + .14f * kotlin.math.abs(cos(phase.toDouble() + i).toFloat()))
-            paint.color = 0xff9abaff.toInt()
-            canvas.drawRoundRect(x, -h, x + r * .045f, h, r * .03f, r * .03f, paint)
-            canvas.drawRoundRect(-x - r * .045f, -h, -x, h, r * .03f, r * .03f, paint)
+        paint.shader = LinearGradient(-r, -r, r, r,
+            intArrayOf(0xff9cecff.toInt(), 0xff286fd1.toInt(), 0xff4b319e.toInt(), 0xffb48aff.toInt()),
+            null, Shader.TileMode.CLAMP)
+        canvas.drawPath(path, paint)
+        canvas.save(); canvas.clipPath(path)
+        val center = Path().apply { moveTo(0f, 0f); lineTo(0f, -r); lineTo(r * .78f, -r * .55f); close() }
+        paint.shader = LinearGradient(0f, -r, r, 0f, 0x99e8ffff.toInt(), 0x224d8dff, Shader.TileMode.CLAMP)
+        canvas.drawPath(center, paint)
+        val facets = listOf(
+            floatArrayOf(0f,0f,r*.78f,-r*.55f,r,0f),
+            floatArrayOf(0f,0f,r,r*.0f,r*.68f,r*.72f),
+            floatArrayOf(0f,0f,r*.68f,r*.72f,0f,r),
+            floatArrayOf(0f,0f,0f,r,-r*.76f,r*.68f),
+            floatArrayOf(0f,0f,-r*.76f,r*.68f,-r,0f),
+            floatArrayOf(0f,0f,-r,0f,-r*.72f,-r*.66f)
+        )
+        facets.forEachIndexed { index, pts ->
+            val facet = Path().apply { moveTo(pts[0],pts[1]); lineTo(pts[2],pts[3]); lineTo(pts[4],pts[5]); close() }
+            paint.shader = null; paint.color = if (index % 2 == 0) 0x334deaff else 0x557e6dff
+            canvas.drawPath(facet, paint)
+        }
+        paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(1f); paint.color = 0x88d5f7ff.toInt()
+        canvas.drawPath(path, paint); canvas.restore()
+        paint.shader = null; paint.style = Paint.Style.STROKE; paint.strokeWidth = dp(2f)
+        paint.color = 0xff8edfff.toInt()
+        val bars = 5
+        for (i in 0 until bars) {
+            val h = r * (.12f + .17f * kotlin.math.abs(sin(phase + i * .9f)))
+            val x = r * (1.2f + i * .12f)
+            canvas.drawLine(x, -h, x, h, paint)
+            canvas.drawLine(-x, -h, -x, h, paint)
         }
         canvas.restore()
     }
+    private fun dp(value: Float) = value * resources.displayMetrics.density
 }
