@@ -1396,8 +1396,10 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         if (!voiceReceiverRegistered) {
             val filter = IntentFilter(DxrVoiceListeningService.ACTION_TEXT)
-            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(persistentVoiceReceiver, filter, RECEIVER_NOT_EXPORTED)
-            else @Suppress("DEPRECATION") registerReceiver(persistentVoiceReceiver, filter)
+            androidx.core.content.ContextCompat.registerReceiver(
+                this, persistentVoiceReceiver, filter,
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+            )
             voiceReceiverRegistered = true
         }
     }
