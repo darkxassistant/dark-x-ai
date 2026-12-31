@@ -58,6 +58,8 @@ class MainActivity : ComponentActivity() {
     private var job: Job? = null
     private var search = false
     private var tts: TextToSpeech? = null
+    private var speakNextResponse = false
+    private var ttsReady = false
     private lateinit var root: LinearLayout
     private lateinit var messageList: LinearLayout
     private lateinit var scroll: ScrollView
@@ -93,7 +95,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         light = getSharedPreferences("settings", MODE_PRIVATE).getBoolean("light", false)
         PDFBoxResourceLoader.init(applicationContext)
-        tts = TextToSpeech(this) { }
+        tts = TextToSpeech(this) { result ->
+            ttsReady = result == TextToSpeech.SUCCESS
+            if (ttsReady) tts?.language = java.util.Locale.getDefault()
+        }
         val configured = BuildConfig.DXR_FIREBASE_API_KEY.isNotBlank() &&
             BuildConfig.DXR_FIREBASE_ANDROID_APP_ID.isNotBlank() && BuildConfig.DXR_FIREBASE_PROJECT_ID.isNotBlank()
         if (configured) {
@@ -652,6 +657,11 @@ class MainActivity : ComponentActivity() {
                 var answer = api.chat(modelId, outbound, imageForLast, paid)
                 if (sources.isNotEmpty()) answer += "\n\nSources\n" + sources.joinToString("\n") { it.first + " " + it.second }
                 chat.messages.add(ChatMessage("assistant", answer)); imageForLast = null
+                if (speakNextResponse) {
+                    speakNextResponse = false
+                    if (ttsReady) tts?.speak(answer, TextToSpeech.QUEUE_FLUSH, null, "dxr-voice-response")
+                    else toast("Voice reply is not ready on this device.")
+                }
                 save(chat); renderChat(); toast("")
             } catch (e: Exception) {
                 if (e !is kotlinx.coroutines.CancellationException) toast(e.message ?: "Request failed. Use Retry.")
@@ -705,6 +715,8 @@ class MainActivity : ComponentActivity() {
         voicePopup = VoicePopup(this) { words ->
             if (input.text.isNotEmpty() && !input.text.endsWith(" ")) input.append(" ")
             input.append(words)
+            speakNextResponse = true
+            send()
         }.also { it.show() }
     }
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
