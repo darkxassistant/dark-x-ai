@@ -765,6 +765,7 @@ class MainActivity : ComponentActivity() {
         add(android.Manifest.permission.CALL_PHONE)
         add(android.Manifest.permission.SEND_SMS)
         add(android.Manifest.permission.CAMERA)
+        add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
         add(android.Manifest.permission.ACCESS_FINE_LOCATION)
         if (android.os.Build.VERSION.SDK_INT >= 31) add(android.Manifest.permission.BLUETOOTH_CONNECT)
         if (android.os.Build.VERSION.SDK_INT >= 33) {
