@@ -1099,6 +1099,10 @@ class MainActivity : ComponentActivity() {
             .setNegativeButton("Close", null).show()
     }
     private fun requestDefaultAssistant() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) {
+            toast("Default assistant selection requires Android 10 or newer.")
+            return
+        }
         val manager = getSystemService(RoleManager::class.java)
         if (manager == null || !manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
             toast("This Android version does not expose the default assistant role.")
