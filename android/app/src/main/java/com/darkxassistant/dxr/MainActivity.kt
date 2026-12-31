@@ -9,6 +9,8 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.provider.AlarmClock
 import android.provider.ContactsContract
 import android.provider.Settings
@@ -726,6 +728,40 @@ class MainActivity : ComponentActivity() {
     }
 
     private var voicePopup: VoicePopup? = null
+    private var voiceReceiverRegistered = false
+    private val persistentVoiceReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: Intent?) {
+            val spoken = intent?.getStringExtra(DxrVoiceListeningService.EXTRA_TEXT)?.trim().orEmpty()
+            if (spoken.isNotBlank()) {
+                getSharedPreferences("dxr_voice", MODE_PRIVATE).edit().remove("pendingVoiceText").apply()
+                handlePersistentVoiceText(spoken)
+            }
+        }
+    }
+    private fun handlePersistentVoiceText(spoken: String) {
+        if (handleDeviceCommand(spoken)) return
+        if (::input.isInitialized) {
+            if (input.text.isNotEmpty() && !input.text.endsWith(" ")) input.append(" ")
+            input.append(spoken)
+            speakNextResponse = true
+            send()
+        }
+    }
+    private fun startPersistentVoice() {
+        requestPermissionIfNeeded(android.Manifest.permission.RECORD_AUDIO, "continuous voice listening while the visible notification is active") {
+            try {
+                val serviceIntent = Intent(this, DxrVoiceListeningService::class.java).setAction(DxrVoiceListeningService.ACTION_START)
+                if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(serviceIntent) else startService(serviceIntent)
+                toast("Continuous voice session started. Stop it from the DARK X AI notification or say “OK thanks”.")
+            } catch (_: Exception) { toast("Could not start the voice session. Open DARK X AI and try again.") }
+        }
+    }
+    private fun stopPersistentVoice() {
+        try {
+            startService(Intent(this, DxrVoiceListeningService::class.java).setAction(DxrVoiceListeningService.ACTION_STOP))
+            toast("Voice session stopped.")
+        } catch (_: Exception) { toast("Could not stop the voice session.") }
+    }
     private var afterPermissionGranted: (() -> Unit)? = null
     private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) afterPermissionGranted?.invoke()
@@ -1265,9 +1301,13 @@ class MainActivity : ComponentActivity() {
             addView(label("Wake phrase: Hey DARK X AI", 13f).apply {
                 setTextColor(fg); setPadding(0, dp(8), 0, dp(2))
             })
-            addView(label("Wake-word listening is not active in the background. Tap the microphone to start voice input.", 11f).apply {
+            addView(label("Continuous listening is user-started and shown by an ongoing notification. It is not an always-on wake-word detector; Android or the phone maker may pause background speech recognition.", 11f).apply {
                 setTextColor(muted)
             })
+            actionCard(this, "Start continuous voice", "Keep listening while the foreground-service notification is active",
+                "Start") { startPersistentVoice() }
+            actionCard(this, "Stop continuous voice", "End the active microphone session",
+                "Stop") { stopPersistentVoice() }
         }
 
         heading("Assistant & device access", "Connect DARK X AI with Android")
@@ -1352,13 +1392,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (!voiceReceiverRegistered) {
+            val filter = IntentFilter(DxrVoiceListeningService.ACTION_TEXT)
+            if (android.os.Build.VERSION.SDK_INT >= 33) registerReceiver(persistentVoiceReceiver, filter, RECEIVER_NOT_EXPORTED)
+            else @Suppress("DEPRECATION") registerReceiver(persistentVoiceReceiver, filter)
+            voiceReceiverRegistered = true
+        }
+    }
+    override fun onResume() {
+        super.onResume()
+        val pending = getSharedPreferences("dxr_voice", MODE_PRIVATE).getString("pendingVoiceText", null)
+        if (!pending.isNullOrBlank()) {
+            getSharedPreferences("dxr_voice", MODE_PRIVATE).edit().remove("pendingVoiceText").apply()
+            root.post { handlePersistentVoiceText(pending) }
+        }
+    }
     override fun onDestroy() {
         voicePopup?.close()
+        if (voiceReceiverRegistered) {
+            try { unregisterReceiver(persistentVoiceReceiver) } catch (_: Exception) {}
+            voiceReceiverRegistered = false
+        }
         tts?.stop(); tts?.shutdown(); job?.cancel()
         super.onDestroy()
     }
     override fun onStop() {
         voicePopup?.close()
+        if (voiceReceiverRegistered) {
+            try { unregisterReceiver(persistentVoiceReceiver) } catch (_: Exception) {}
+            voiceReceiverRegistered = false
+        }
         super.onStop()
     }
 }
