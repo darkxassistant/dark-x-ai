@@ -1,14 +1,12 @@
 package com.darkxassistant.dxr
 
 import android.app.AlertDialog
-import android.content.Intent
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Bundle
-import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
@@ -44,7 +42,11 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class MainActivity : ComponentActivity() {
-    private val api = DxrApi()
+    private val gatewayPrefs get() = getSharedPreferences("gateway", MODE_PRIVATE)
+    private fun gatewayUrl() = gatewayPrefs.getString("url", BuildConfig.DXR_SECURE_API_BASE) ?: ""
+    private val api = DxrApi { gatewayUrl() }
+    private var modelLoad: Job? = null
+    private var modelState = "Not configured"
     private var auth: FirebaseAuth? = null
     private var models = listOf<AiModel>()
     private var selected = "openrouter/free"
@@ -113,14 +115,11 @@ class MainActivity : ComponentActivity() {
                 } catch (_: Exception) { toast("Could not load cloud history.") }
             }
         }
-        lifecycleScope.launch {
-            try { models = api.models(); updateModels() }
-            catch (e: Exception) { toast(e.message ?: "Model catalog unavailable.") }
-        }
+        loadModels()
     }
 
     private fun glyph(name: String, color: Int = accent, size: Int = 22) = ImageView(this).apply {
-        setImageDrawable(DxrGlyph(name, color))
+        setImageDrawable(if (name == "mark") CrystalMark() else DxrGlyph(name, color))
         scaleType = ImageView.ScaleType.FIT_CENTER
         setPadding(dp(1), dp(1), dp(1), dp(1))
         layoutParams = LinearLayout.LayoutParams(dp(size), dp(size))
@@ -134,7 +133,7 @@ class MainActivity : ComponentActivity() {
     private fun marginParams(width: Int, height: Int, top: Int = 0, bottom: Int = 0) =
         LinearLayout.LayoutParams(width, height).apply { topMargin = dp(top); bottomMargin = dp(bottom) }
 
-    private lateinit var modelSpinner: Spinner
+    private lateinit var modelButton: Button
     private lateinit var sendButton: ImageButton
     private fun createUi() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -174,13 +173,10 @@ class MainActivity : ComponentActivity() {
         }
         controls.addView(glyph("spark", accent, 19))
         controls.addView(label("Model", 12f).apply { setTextColor(muted) })
-        modelSpinner = Spinner(this, Spinner.MODE_DROPDOWN).apply {
-            contentDescription = "Select AI model"
-            setPopupBackgroundDrawable(rounded(panel))
-        }
-        controls.addView(modelSpinner, LinearLayout.LayoutParams(0, dp(44), 1f))
+        modelButton = button("Loading models…") { modelDialog() }
+        modelButton.contentDescription = "Select AI model"
+        controls.addView(modelButton, LinearLayout.LayoutParams(0, dp(44), 1f))
         root.addView(controls)
-        updateModels()
         scroll = ScrollView(this).apply { isFillViewport = false; isVerticalScrollBarEnabled = false }
         messageList = column().apply { setPadding(0, dp(14), 0, dp(8)) }
         scroll.addView(messageList)
@@ -221,11 +217,7 @@ class MainActivity : ComponentActivity() {
             return item
         }
         addTool("clip", "Attach image or PDF") { picker.launch("*/*") }
-        addTool("mic", "Voice input") {
-            try { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            }) } catch (_: Exception) { toast("Speech input is unavailable on this device.") }
-        }
+        addTool("mic", "Voice input") { openVoice() }
         val searchIcon = addTool("globe", "Toggle web search") {
             search = !search; updateSearchButton()
             toast(if (search) "Web search enabled." else "Web search disabled.")
@@ -248,15 +240,116 @@ class MainActivity : ComponentActivity() {
         button.contentDescription = if (search) "Web search enabled. Turn off" else "Web search disabled. Turn on"
     }
     private fun updateModels() {
-        if (!::modelSpinner.isInitialized) return
-        val items = listOf("Auto · Free") + models.filter { it.id != "openrouter/free" }
-            .map { it.name + " · " + it.provider + if (it.free) " · Free" else " · Paid" }
-        modelSpinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items)
-        val ids = listOf("openrouter/free") + models.filter { it.id != "openrouter/free" }.map { it.id }
-        modelSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: AdapterView<*>?) {}
-            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) { selected = ids[position] }
+        if (!::modelButton.isInitialized) return
+        val current = models.find { it.id == selected }
+        modelButton.text = if (modelState == "Ready" && current != null) {
+            if (current.id == "openrouter/free") "Auto · Free ▾" else current.name + " ▾"
+        } else modelState + " ▾"
+        modelButton.maxLines = 1
+        modelButton.ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+    private fun loadModels() {
+        modelLoad?.cancel()
+        models = emptyList()
+        if (StagingGateway.normalize(gatewayUrl()) == null) {
+            modelState = "Set staging gateway"; updateModels(); return
         }
+        modelState = "Loading models…"; updateModels()
+        modelLoad = lifecycleScope.launch {
+            try {
+                val loaded = api.models()
+                models = loaded
+                if (loaded.isEmpty()) modelState = "No models available"
+                else {
+                    selected = ModelPolicy.preferredFree(loaded, selected)
+                    modelState = if (selected.isEmpty()) "No free models available" else "Ready"
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) {
+                modelState = "Could not load models"
+                modelError = when (e) {
+                    is java.net.UnknownHostException -> "The staging gateway hostname could not be found."
+                    is java.net.SocketTimeoutException -> "The staging gateway timed out."
+                    is org.json.JSONException -> "The gateway returned an unexpected model response."
+                    else -> e.message ?: "Check the staging gateway connection."
+                }
+            }
+            updateModels()
+        }
+    }
+    private var modelError = ""
+    private fun modelDialog() {
+        if (modelState != "Ready") {
+            val configured = StagingGateway.normalize(gatewayUrl()) != null
+            val detail = when (modelState) {
+                "Loading models…" -> "Fetching the staging model catalog."
+                "No models available" -> "The staging gateway returned an empty catalog."
+                "No free models available" -> "The gateway has no free models available."
+                "Could not load models" -> modelError
+                else -> "Enter the URL of the isolated dxr-gateway-staging Worker to load models."
+            }
+            val dialog = AlertDialog.Builder(this).setTitle("Models").setMessage(detail)
+                .setNegativeButton("Close", null)
+            if (configured) dialog.setPositiveButton("Retry") { _, _ -> loadModels() }
+            dialog.setNeutralButton("Gateway settings") { _, _ -> gatewayDialog() }.show()
+            return
+        }
+        val available = models.filter { it.free }.sortedWith(
+            compareBy<AiModel> { it.id != "openrouter/free" }.thenBy { it.name.lowercase() })
+        val searchBox = EditText(this).apply { hint = "Search models"; setSingleLine(true) }
+        val list = ListView(this)
+        val layout = column().apply { setPadding(dp(16), dp(4), dp(16), 0); addView(searchBox); addView(list) }
+        var shown = available
+        fun update(query: String) {
+            shown = available.filter { it.name.contains(query, true) || it.id.contains(query, true) }
+            list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_1, shown.map {
+                (if (it.id == "openrouter/free") "Auto · Free" else it.name + " · Free") +
+                    if (it.id == selected) " ✓" else ""
+            })
+        }
+        update("")
+        val dialog = AlertDialog.Builder(this).setTitle("Select a free model").setView(layout)
+            .setNegativeButton("Close", null).setNeutralButton("Refresh") { _, _ -> loadModels() }.create()
+        searchBox.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { update(s.toString()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        list.setOnItemClickListener { _, _, index, _ ->
+            selected = shown[index].id; updateModels(); dialog.dismiss()
+            toast("Model selected.")
+        }
+        dialog.show()
+    }
+    private fun gatewayDialog() {
+        val input = EditText(this).apply {
+            hint = "https://dxr-gateway-staging.…workers.dev"
+            setSingleLine(true); setText(gatewayUrl())
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+        }
+        val dialog = AlertDialog.Builder(this).setTitle("Staging gateway")
+            .setMessage("Use the isolated staging Worker URL. Firebase ID tokens are sent to this gateway for chat.")
+            .setView(input).setNegativeButton("Cancel", null).setNeutralButton("Clear", null)
+            .setPositiveButton("Review", null).create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                gatewayPrefs.edit().putString("url", "").apply(); dialog.dismiss(); loadModels()
+            }
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val url = StagingGateway.normalize(input.text.toString())
+                if (url == null) {
+                    input.error = "Enter an HTTPS dxr-gateway-staging.<account>.workers.dev URL."
+                } else {
+                    AlertDialog.Builder(this).setTitle("Confirm staging gateway")
+                        .setMessage(url + "\n\nOnly continue if this is your approved staging Worker.")
+                        .setNegativeButton("Cancel", null).setPositiveButton("Save") { _, _ ->
+                            gatewayPrefs.edit().putString("url", url).apply()
+                            dialog.dismiss(); loadModels()
+                        }.show()
+                }
+            }
+        }
+        dialog.show()
     }
     private fun renderChat() {
         if (!::messageList.isInitialized) return
@@ -361,6 +454,9 @@ class MainActivity : ComponentActivity() {
     private fun send() {
         if (job?.isActive == true) { job?.cancel(); toast("Response stopped."); return }
         if (auth?.currentUser == null) { accountDialog(); return }
+        if (modelState != "Ready" || models.none { it.id == selected && it.free }) {
+            modelDialog(); return
+        }
         val text = input.text.toString().trim().take(20000)
         val file = attachment
         if (text.isEmpty() && file == null) return
@@ -447,9 +543,21 @@ class MainActivity : ComponentActivity() {
             }.show()
     }
 
-    private val voice = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val words = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-        if (words != null) input.append(" " + words) else toast("Speech input unavailable or cancelled.")
+    private var voicePopup: VoicePopup? = null
+    private val microphonePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) showVoicePopup() else toast("Microphone permission is required for voice input.")
+    }
+    private fun openVoice() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED)
+            showVoicePopup()
+        else microphonePermission.launch(android.Manifest.permission.RECORD_AUDIO)
+    }
+    private fun showVoicePopup() {
+        voicePopup?.close()
+        voicePopup = VoicePopup(this) { words ->
+            if (input.text.isNotEmpty() && !input.text.endsWith(" ")) input.append(" ")
+            input.append(words)
+        }.also { it.show() }
     }
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) lifecycleScope.launch {
@@ -662,13 +770,22 @@ class MainActivity : ComponentActivity() {
     private fun settingsDialog() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         AlertDialog.Builder(this).setTitle("Settings")
-            .setItems(arrayOf(if (light) "Use dark theme" else "Use light theme", "Stop speech")) { _, choice ->
-                if (choice == 0) { prefs.edit().putBoolean("light", !light).apply(); recreate() }
-                else tts?.stop()
+            .setItems(arrayOf(if (light) "Use dark theme" else "Use light theme", "Stop speech", "Staging gateway", "Models")) { _, choice ->
+                when (choice) {
+                    0 -> { prefs.edit().putBoolean("light", !light).apply(); recreate() }
+                    1 -> tts?.stop()
+                    2 -> gatewayDialog()
+                    3 -> modelDialog()
+                }
             }.show()
     }
     override fun onDestroy() {
+        voicePopup?.close()
         tts?.stop(); tts?.shutdown(); job?.cancel()
         super.onDestroy()
+    }
+    override fun onStop() {
+        voicePopup?.close()
+        super.onStop()
     }
 }

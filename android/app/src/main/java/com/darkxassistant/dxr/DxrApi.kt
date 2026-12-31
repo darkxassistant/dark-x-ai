@@ -14,12 +14,13 @@ data class ChatMessage(val role: String, val content: String, val document: Map<
 data class Conversation(val id: String, var title: String, var updatedAt: Long, val messages: MutableList<ChatMessage>)
 data class Attachment(val name: String, val imageData: String? = null, val text: String? = null)
 
-class DxrApi {
-    private val base = BuildConfig.DXR_SECURE_API_BASE.trimEnd('/')
+class DxrApi(private val gateway: () -> String) {
+    private val base get() = StagingGateway.normalize(gateway())
+        ?: error("Set the isolated staging gateway in Settings.")
 
     private suspend fun request(path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
-        require(base.startsWith("https://")) { "Configure the HTTPS secure gateway in local.properties." }
-        val connection = URL(base + path).openConnection() as HttpURLConnection
+        val endpoint = base
+        val connection = URL(endpoint + path).openConnection() as HttpURLConnection
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 20000
         connection.readTimeout = 75000
@@ -35,7 +36,12 @@ class DxrApi {
                 connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             }
             val status = connection.responseCode
-            if (status !in 200..299) error("Gateway returned HTTP " + status)
+            if (status !in 200..299) error(when (status) {
+                401, 403 -> "Gateway denied access (HTTP $status). Check staging configuration."
+                429 -> "Gateway rate limit reached. Try again shortly."
+                502, 503, 504 -> "Staging gateway is unavailable (HTTP $status)."
+                else -> "Gateway returned HTTP $status."
+            })
             val bytes = connection.inputStream.use { input ->
                 val output = java.io.ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
@@ -53,11 +59,13 @@ class DxrApi {
 
     suspend fun models(): List<AiModel> {
         val data = request("/api/models").getJSONArray("data")
-        return (0 until data.length()).map { i ->
-            val m = data.getJSONObject(i)
-            AiModel(m.getString("id"), m.optString("name"), m.optString("provider"),
+        return (0 until data.length()).mapNotNull { i ->
+            val m = data.optJSONObject(i) ?: return@mapNotNull null
+            val id = m.optString("id").trim()
+            if (id.isEmpty()) return@mapNotNull null
+            AiModel(id, m.optString("name").ifBlank { id }, m.optString("provider"),
                 m.optBoolean("free"), m.optJSONObject("capabilities")?.optBoolean("image") == true)
-        }
+        }.distinctBy { it.id }
     }
     suspend fun search(query: String): List<Pair<String, String>> {
         val data = request("/api/search", JSONObject().put("query", query.take(300))).getJSONArray("data")

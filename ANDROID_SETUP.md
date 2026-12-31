@@ -40,6 +40,15 @@ local and use its Android app settings to populate the values above.
 The app shows a setup message when configuration is missing. It does not
 silently send requests to the legacy public Worker.
 
+For a built staging APK, open **Model → Gateway settings** or
+**Settings → Staging gateway**. Enter the approved HTTPS URL of the
+`dxr-gateway-staging` Worker, then review and save it. The app accepts only
+the named `workers.dev` staging hostname and sends Firebase ID tokens to the
+confirmed gateway for protected requests. The model catalog is fetched from
+`/api/models` without a token. Select a free model from the searchable list.
+The same URL can be supplied at build time with `DXR_SECURE_API_BASE`.
+No staging Worker URL is inferred or created by the app.
+
 ## Build and test
 
 From `android/` on Windows, run
