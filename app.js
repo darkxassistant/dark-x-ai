@@ -505,24 +505,46 @@ if (!secured) $("web-search").querySelector("span").textContent = "Search unavai
 $("web-search").onclick = () => {
   state.search = !state.search; $("web-search").setAttribute("aria-pressed", String(state.search));
 };
-$("dictate").onclick = () => {
-  if (state.recognition) { state.recognition.stop(); return; }
+let voiceDraft = "";
+const voiceOverlay = $("voice-overlay");
+function stopVoiceCapture() {
+  if (state.recognition) { state.recognition.stop(); state.recognition = null; }
+  $("dictate").setAttribute("aria-pressed", "false");
+  $("dictate").setAttribute("aria-label", "Open voice assistant");
+  $("voice-crystal").dataset.state = "idle";
+}
+function closeVoiceAssistant() {
+  stopVoiceCapture();
+  voiceOverlay.hidden = true;
+  document.body.classList.remove("voice-open");
+}
+function startVoiceCapture() {
+  if (state.recognition) { state.recognition.stop(); state.recognition = null; return; }
+  voiceDraft = "";
+  $("voice-transcript").textContent = "Listening for your voice…";
+  $("voice-status").textContent = "Listening";
+  $("voice-crystal").dataset.state = "listening";
+  $("voice-mic").setAttribute("aria-label", "Stop listening");
   try {
     state.recognition = startDictation(
-      text => { $("prompt").value += ($("prompt").value ? " " : "") + text; },
+      text => { voiceDraft += (voiceDraft ? " " : "") + text; $("voice-transcript").textContent = voiceDraft; $("voice-use").disabled = !voiceDraft.trim(); },
       () => {
         state.recognition = null;
-        $("dictate").querySelector(".tool-label").textContent = "Voice input";
-        $("dictate").setAttribute("aria-pressed", "false");
-        $("dictate").setAttribute("aria-label", "Voice input");
+        $("voice-status").textContent = voiceDraft.trim() ? "Ready to use" : "Ready when you are";
+        $("voice-crystal").dataset.state = "idle";
+        $("voice-mic").setAttribute("aria-label", "Start listening");
+        $("voice-use").disabled = !voiceDraft.trim();
       },
-      error => notice(error)
+      error => { $("voice-status").textContent = "Microphone unavailable"; $("voice-transcript").textContent = error; $("voice-crystal").dataset.state = "idle"; }
     );
-    $("dictate").querySelector(".tool-label").textContent = "Stop listening";
     $("dictate").setAttribute("aria-pressed", "true");
-    $("dictate").setAttribute("aria-label", "Stop listening");
-  } catch (error) { notice(error.message); }
-};
+  } catch (error) { $("voice-status").textContent = "Microphone unavailable"; $("voice-transcript").textContent = error.message; }
+}
+$("dictate").onclick = () => { voiceOverlay.hidden = false; document.body.classList.add("voice-open"); startVoiceCapture(); };
+$("voice-mic").onclick = startVoiceCapture;
+$("voice-close").onclick = closeVoiceAssistant;
+$("voice-use").onclick = () => { if (voiceDraft.trim()) { $("prompt").value += ($("prompt").value ? " " : "") + voiceDraft.trim(); $("prompt").focus(); } closeVoiceAssistant(); };
+
 $("open-sidebar").onclick = () => {
   $("sidebar").classList.add("open"); $("scrim").hidden = false;
   document.querySelector(".main").inert = true;
@@ -531,7 +553,7 @@ $("open-sidebar").onclick = () => {
 $("close-sidebar").onclick = closeSidebar; $("scrim").onclick = closeSidebar;
 matchMedia("(max-width: 760px)").addEventListener("change", closeSidebar);
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") closeSidebar();
+  if (e.key === "Escape") { closeSidebar(); if (!voiceOverlay.hidden) closeVoiceAssistant(); }
   if (e.key !== "Tab" || !$("sidebar").classList.contains("open")) return;
   const items = [...$("sidebar").querySelectorAll("button:not(:disabled), input:not(:disabled)")];
   if (e.shiftKey && document.activeElement === items[0]) { e.preventDefault(); items.at(-1).focus(); }
