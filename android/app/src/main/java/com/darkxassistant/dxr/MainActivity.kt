@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
         }
         setContentView(root)
         val header = row().apply { setPadding(0, 0, 0, dp(8)) }
-        val brand = row().apply { background = rounded(0xff293d67.toInt()); setPadding(dp(5), dp(5), dp(5), dp(5)) }
+        val brand = row().apply { background = rounded(0xff293d67.toInt()); setPadding(0, 0, 0, 0) }
         brand.addView(glyph("mark", 0xffc9d8ff.toInt(), 23))
         header.addView(brand)
         header.addView(label(if (resources.configuration.screenWidthDp < 360) "DXR" else "DARK X AI", 15f).apply {
@@ -307,9 +307,22 @@ class MainActivity : ComponentActivity() {
         if (domain.isBlank()) return
         lifecycleScope.launch(Dispatchers.IO) {
             val bitmap = synchronized(providerLogoCache) { providerLogoCache[domain] } ?: runCatching {
-                URL("https://www.google.com/s2/favicons?domain=$domain&sz=64").openConnection().apply {
+                URL("https://www.google.com/s2/favicons?domain=$domain&sz=128").openConnection().apply {
                     connectTimeout = 5000; readTimeout = 5000
-                }.getInputStream().use { BitmapFactory.decodeStream(it) }
+                }.getInputStream().use { stream ->
+                    BitmapFactory.decodeStream(stream)?.let { source ->
+                        val pixels = IntArray(source.width * source.height)
+                        source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
+                        for (i in pixels.indices) {
+                            val color = pixels[i]
+                            val r = android.graphics.Color.red(color)
+                            val g = android.graphics.Color.green(color)
+                            val b = android.graphics.Color.blue(color)
+                            if (r > 242 && g > 242 && b > 242) pixels[i] = Color.TRANSPARENT
+                        }
+                        android.graphics.Bitmap.createBitmap(pixels, source.width, source.height, android.graphics.Bitmap.Config.ARGB_8888)
+                    }
+                }
             }.getOrNull()?.also { synchronized(providerLogoCache) { providerLogoCache[domain] = it } }
             if (bitmap != null) withContext(Dispatchers.Main) { target.setImageBitmap(bitmap) }
         }
@@ -371,9 +384,7 @@ class MainActivity : ComponentActivity() {
                 val model = shown[position]
                 val provider = model.provider.ifBlank { model.id.substringBefore("/") }
                     .substringBefore("/").replace('-', ' ').trim()
-                val initials = provider.split(Regex("\\s+")).filter { it.isNotBlank() }
-                    .take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "AI" }
-                val item = row().apply {
+                                val item = row().apply {
                     background = GradientDrawable(
                         GradientDrawable.Orientation.TL_BR,
                         intArrayOf(0x552b456b, 0x443b2d60)
@@ -388,8 +399,8 @@ class MainActivity : ComponentActivity() {
                     setPadding(dp(5), dp(5), dp(5), dp(5))
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(0xfff5f7ff.toInt())
-                        setStroke(dp(1), 0x99c2d4ff.toInt())
+                        setColor(Color.TRANSPARENT)
+                        setStroke(dp(1), Color.TRANSPARENT)
                     }
                 }
                 loadProviderLogo(mark, provider)
