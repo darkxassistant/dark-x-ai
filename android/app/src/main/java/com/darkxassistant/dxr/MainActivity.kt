@@ -9,6 +9,7 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.content.Intent
 import android.provider.AlarmClock
+import android.provider.ContactsContract
 import android.provider.Settings
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -807,6 +808,20 @@ class MainActivity : ComponentActivity() {
         if (ttsReady) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "dxr-device-action")
     }
 
+    private fun findContactPhone(name: String): String? {
+        if (checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
+        return try {
+            val cursor = contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER),
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " LIKE ?",
+                arrayOf("%$name%"),
+                ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC"
+            )
+            cursor?.use { if (it.moveToFirst()) it.getString(0)?.replace(Regex("[^+0-9]"), "") else null }
+        } catch (_: Exception) { null }
+    }
+
     /** Executes a small, explicit set of Android actions locally; unknown requests go to the AI model. */
     private fun handleDeviceCommand(raw: String): Boolean {
         val cleaned = raw.trim().replace(Regex("^(?i)(hey\\s+)?dark\\s+x\\s+ai[, ]*"), "").trim()
@@ -838,9 +853,39 @@ class MainActivity : ComponentActivity() {
         }
 
         val number = Regex("(\\+?\\d[\\d\\s-]{5,}\\d)").find(cleaned)?.value?.replace(Regex("[\\s-]"), "")
-        if ((text.startsWith("call ") || text.startsWith("কল ")) && number != null) {
-            return try { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))); speakLocal("Opening the phone dialer."); true }
-            catch (_: Exception) { speakLocal("Could not open the phone dialer."); true }
+        val isCallCommand = text.startsWith("call ") || text.startsWith("কল ") || text.startsWith("ফোন কর")
+        if (isCallCommand) {
+            val target = if (number != null) number else cleaned
+                .replace(Regex("(?i)^(call|কল|ফোন করো?|ফোন দাও)\\s*"), "").trim()
+            if (target.isBlank()) { speakLocal("Whom should I call?"); return true }
+            if (number == null && checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissionIfNeeded(android.Manifest.permission.READ_CONTACTS, "find the person in your contacts") {
+                    handleDeviceCommand(raw)
+                }
+                return true
+            }
+            val phone = if (number != null) number else findContactPhone(target)
+            if (phone.isNullOrBlank()) { speakLocal("I could not find a phone number for $target in your contacts."); return true }
+            if (checkSelfPermission(android.Manifest.permission.CALL_PHONE) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissionIfNeeded(android.Manifest.permission.CALL_PHONE, "place a phone call") {
+                    handleDeviceCommand(raw)
+                }
+                return true
+            }
+            AlertDialog.Builder(this)
+                .setTitle("Confirm call")
+                .setMessage("Call $target at $phone?")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Call") { _, _ ->
+                    try {
+                        startActivity(Intent(Intent.ACTION_CALL, Uri.parse("tel:$phone")))
+                    } catch (_: SecurityException) {
+                        startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$phone")))
+                    } catch (_: Exception) {
+                        speakLocal("Could not start the call.")
+                    }
+                }.show()
+            return true
         }
         if ((text.startsWith("text ") || text.startsWith("message ") || text.startsWith("মেসেজ ")) && number != null) {
             return try {
