@@ -6,6 +6,9 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
+import android.content.Intent
+import android.provider.AlarmClock
+import android.provider.Settings
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.text.SpannableString
@@ -712,11 +715,82 @@ class MainActivity : ComponentActivity() {
     private fun showVoicePopup() {
         voicePopup?.close()
         voicePopup = VoicePopup(this) { words ->
+            if (handleDeviceCommand(words)) return@VoicePopup
             if (input.text.isNotEmpty() && !input.text.endsWith(" ")) input.append(" ")
             input.append(words)
             speakNextResponse = true
             send()
         }.also { it.show() }
+    }
+    private fun speakLocal(message: String) {
+        toast(message)
+        if (ttsReady) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "dxr-device-action")
+    }
+
+    /** Executes a small, explicit set of Android actions locally; unknown requests go to the AI model. */
+    private fun handleDeviceCommand(raw: String): Boolean {
+        val cleaned = raw.trim().replace(Regex("^(?i)(hey\\s+)?dark\\s+x\\s+ai[, ]*"), "").trim()
+        val text = cleaned.lowercase(java.util.Locale.ROOT)
+        if (text.isBlank()) return false
+
+        val timer = Regex("(?:set|start|create)?\\s*(?:a\\s*)?(?:timer\\s*(?:for\\s*)?)?(\\d+)\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\s*(?:timer)?").find(text)
+        if (timer != null && ("timer" in text || text.startsWith("set ") || text.startsWith("start "))) {
+            val amount = timer.groupValues[1].toLongOrNull() ?: return false
+            val unit = timer.groupValues[2]
+            val seconds = (amount * when { unit.startsWith("hour") || unit.startsWith("hr") -> 3600; unit.startsWith("min") -> 60; else -> 1 }).coerceAtMost(86400).toInt()
+            return try {
+                startActivity(Intent(AlarmClock.ACTION_SET_TIMER).apply {
+                    putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+                    putExtra(AlarmClock.EXTRA_MESSAGE, "DARK X AI timer")
+                    putExtra(AlarmClock.EXTRA_SKIP_UI, false)
+                })
+                speakLocal("Opening your Clock app to set a $amount $unit timer.")
+                true
+            } catch (_: Exception) { speakLocal("I could not open a timer app."); true }
+        }
+
+        val number = Regex("(\\+?\\d[\\d\\s-]{5,}\\d)").find(cleaned)?.value?.replace(Regex("[\\s-]"), "")
+        if (text.startsWith("call ") && number != null) {
+            return try { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))); speakLocal("Opening the phone dialer."); true }
+            catch (_: Exception) { speakLocal("Could not open the phone dialer."); true }
+        }
+        if ((text.startsWith("text ") || text.startsWith("message ")) && number != null) {
+            return try { startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))); speakLocal("Opening messages."); true }
+            catch (_: Exception) { speakLocal("Could not open messages."); true }
+        }
+
+        val app = when {
+            "whatsapp" in text -> "com.whatsapp"
+            "youtube" in text -> "com.google.android.youtube"
+            "chrome" in text -> "com.android.chrome"
+            "facebook" in text -> "com.facebook.katana"
+            "instagram" in text -> "com.instagram.android"
+            "telegram" in text -> "org.telegram.messenger"
+            "gallery" in text || "photos" in text -> "com.google.android.apps.photos"
+            else -> null
+        }
+        if (text.startsWith("open ") || text.startsWith("launch ")) {
+            return try {
+                when {
+                    "wifi" in text || "wi-fi" in text -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                    "bluetooth" in text -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                    "settings" in text -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                    "camera" in text -> startActivity(Intent("android.media.action.IMAGE_CAPTURE"))
+                    "browser" in text || "website" in text -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
+                    "phone" in text || "dialer" in text -> startActivity(Intent(Intent.ACTION_DIAL))
+                    "messages" in text || "sms" in text -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING))
+                    app != null -> {
+                        val launch = packageManager.getLaunchIntentForPackage(app)
+                        if (launch == null) { speakLocal("That app is not installed."); return true }
+                        startActivity(launch)
+                    }
+                    else -> return false
+                }
+                speakLocal("Opening " + cleaned.removePrefix("open ").removePrefix("launch ") + ".")
+                true
+            } catch (_: Exception) { speakLocal("I could not open that app or setting."); true }
+        }
+        return false
     }
     private val picker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) lifecycleScope.launch {
