@@ -32,6 +32,8 @@ android {
         debug {
             applicationIdSuffix = ".staging"
             versionNameSuffix = "-staging"
+            buildConfigField("String", "DXR_SECURE_API_BASE",
+                quoted("https://dxr-gateway-staging.darkxassistant.workers.dev"))
         }
     }
     compileOptions {

@@ -14,13 +14,16 @@ data class ChatMessage(val role: String, val content: String, val document: Map<
 data class Conversation(val id: String, var title: String, var updatedAt: Long, val messages: MutableList<ChatMessage>)
 data class Attachment(val name: String, val imageData: String? = null, val text: String? = null)
 
-class DxrApi(private val gateway: () -> String) {
+class DxrApi(
+    private val openConnection: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
+    private val gateway: () -> String
+) {
     private val base get() = StagingGateway.normalize(gateway())
         ?: error("Set the isolated staging gateway in Settings.")
 
     private suspend fun request(path: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {
         val endpoint = base
-        val connection = URL(endpoint + path).openConnection() as HttpURLConnection
+        val connection = openConnection(URL(endpoint + path))
         connection.instanceFollowRedirects = false
         connection.connectTimeout = 20000
         connection.readTimeout = 75000
