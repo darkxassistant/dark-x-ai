@@ -731,7 +731,13 @@ class MainActivity : ComponentActivity() {
     private fun handleDeviceCommand(raw: String): Boolean {
         val cleaned = raw.trim().replace(Regex("^(?i)(hey\\s+)?dark\\s+x\\s+ai[, ]*"), "").trim()
         val text = cleaned.lowercase(java.util.Locale.ROOT)
-        if (text.isBlank()) return false
+        if (text.isBlank()) {
+            if (raw.contains("dark x ai", ignoreCase = true)) {
+                speakLocal("Yes, I'm listening. How can I help?")
+                return true
+            }
+            return false
+        }
 
         val timer = Regex("(?:set|start|create)?\\s*(?:a\\s*)?(?:timer\\s*(?:for\\s*)?)?(\\d+)\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\s*(?:timer)?").find(text)
         if (timer != null && ("timer" in text || text.startsWith("set ") || text.startsWith("start "))) {
