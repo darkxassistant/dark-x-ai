@@ -44,14 +44,67 @@ function providerDomain(model) {
   ];
   return known.find(([pattern]) => pattern.test(key))?.[1] || "";
 }
+function providerLogoUrl(model) {
+  const key = String(model?.provider || model?.id?.split("/")[0] || "").toLowerCase();
+  const icons = [
+    [/openai|chatgpt/, "openai"], [/anthropic|claude/, "anthropic"],
+    [/google|gemini|deepmind/, "google"], [/meta|llama/, "meta"],
+    [/mistral/, "mistral"], [/deepseek/, "deepseek"],
+    [/qwen|alibaba/, "alibabacloud"], [/xai|grok/, "x"], [/nvidia/, "nvidia"],
+    [/microsoft|phi/, "microsoft"], [/cohere/, "cohere"],
+    [/perplexity/, "perplexity"], [/moonshot|kimi/, "moonshot"],
+    [/zhipu|glm/, "zhipu"], [/amazon|nova/, "amazon"], [/bytedance|doubao/, "bytedance"]
+  ];
+  const slug = icons.find(([pattern]) => pattern.test(key))?.[1];
+  return slug ? "https://cdn.simpleicons.org/" + slug : "";
+}
 function updateProviderLogo() {
   const image = $("model-provider-logo");
   const model = state.models.get($("model").value);
-  const domain = providerDomain(model);
-  if (!domain) { image.hidden = true; image.removeAttribute("src"); return; }
-  image.src = "https://www.google.com/s2/favicons?domain=" + domain + "&sz=64";
-  image.hidden = false;
-  image.onerror = () => { image.hidden = true; };
+  const url = providerLogoUrl(model);
+  if (!url) { image.hidden = true; image.removeAttribute("src"); }
+  else { image.src = url; image.hidden = false; }
+  $("model-trigger").querySelector(".model-trigger-name").textContent =
+    model?.name || (model?.id === autoModel ? "Auto · Free" : "Auto · Free");
+  $("model-trigger").setAttribute("aria-label", "Selected model: " + $("model-trigger").querySelector(".model-trigger-name").textContent);
+  renderModelMenuSelection();
+}
+function renderModelMenuSelection() {
+  const list = $("model-menu-list");
+  if (!list) return;
+  list.querySelectorAll(".model-option").forEach(row => {
+    const selected = row.dataset.modelId === state.model;
+    row.classList.toggle("selected", selected);
+    row.setAttribute("aria-pressed", String(selected));
+    row.querySelector(".model-option-check").textContent = selected ? "✓" : "";
+  });
+}
+function closeModelMenu() {
+  $("model-menu").hidden = true;
+  $("model-trigger").setAttribute("aria-expanded", "false");
+}
+function renderModelMenu() {
+  const list = $("model-menu-list");
+  list.replaceChildren();
+  const models = [...state.models.values()].filter(model => model.id === autoModel || model.free)
+    .sort((a, b) => (a.id === autoModel ? -1 : b.id === autoModel ? 1 : a.name.localeCompare(b.name)));
+  for (const model of models) {
+    const row = node("button", "model-option" + (model.id === state.model ? " selected" : ""));
+    row.type = "button"; row.dataset.modelId = model.id; row.setAttribute("aria-pressed", String(model.id === state.model));
+    const logo = node("span", "model-option-logo");
+    const url = providerLogoUrl(model);
+    if (url) { const img = node("img"); img.src = url; img.alt = ""; img.loading = "lazy"; logo.append(img); }
+    const copy = node("span", "model-option-copy");
+    copy.append(node("strong", "", model.id === autoModel ? "Auto · Free" : model.name));
+    copy.append(node("small", "", model.id === autoModel ? "Automatic free routing" : (model.provider || model.id.split("/")[0]) + (model.capabilities.image ? " · Vision" : "")));
+    const check = node("span", "model-option-check", model.id === state.model ? "✓" : "");
+    row.append(logo, copy, check);
+    row.onclick = () => {
+      $("model").value = model.id; state.model = model.id;
+      updateProviderLogo(); closeModelMenu();
+    };
+    list.append(row);
+  }
 }
 function notice(text = "") {
   $("notice").textContent = text;
@@ -335,6 +388,7 @@ async function initializeModels() {
     }
     if (free.children.length) $("model").append(free);
     if (paid.children.length) $("model").append(paid);
+    renderModelMenu();
     updateProviderLogo();
   } catch { notice("Model catalog unavailable. Auto Free may still work."); }
 }
@@ -406,7 +460,7 @@ $("clear-history").onclick = () => {
 };
 $("model").onchange = () => {
   const id = $("model").value;
-  if (id === autoModel || state.models.get(id)?.free) { state.model = id; return; }
+  if (id === autoModel || state.models.get(id)?.free) { state.model = id; updateProviderLogo(); return; }
   proposedModel = id;
   $("paid-description").textContent = (state.models.get(id)?.name || id) + " may incur charges.";
   $("paid-dialog").showModal();
@@ -420,7 +474,15 @@ function cancelPaid() {
   $("paid-dialog").close();
 }
 $("cancel-paid").onclick = cancelPaid;
-$("confirm-paid").onclick = () => { state.model = proposedModel; proposedModel = null; $("paid-dialog").close(); };
+$("confirm-paid").onclick = () => { state.model = proposedModel; $("model").value = state.model; proposedModel = null; updateProviderLogo(); $("paid-dialog").close(); };
+$("model-trigger").onclick = () => {
+  const menu = $("model-menu"), open = menu.hidden;
+  menu.hidden = !open; $("model-trigger").setAttribute("aria-expanded", String(open));
+};
+document.addEventListener("click", event => {
+  if (!event.target.closest(".model-picker")) closeModelMenu();
+});
+document.addEventListener("keydown", event => { if (event.key === "Escape") closeModelMenu(); });
 $("attach-image").onclick = () => $("image-input").click();
 $("image-input").onchange = async () => {
   const file = $("image-input").files[0];
