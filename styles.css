@@ -199,3 +199,5 @@ html[data-theme="light"] .notice, html[data-theme="light"] .auth-message { color
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+.provider-logo { width: 22px; height: 22px; object-fit: contain; border-radius: 6px; background: #fff; padding: 2px; box-shadow: 0 0 12px #9dbdff33; }
