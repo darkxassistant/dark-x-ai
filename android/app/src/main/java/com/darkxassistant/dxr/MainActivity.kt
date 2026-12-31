@@ -1,5 +1,6 @@
 package com.darkxassistant.dxr
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.graphics.BitmapFactory
@@ -748,9 +749,14 @@ class MainActivity : ComponentActivity() {
         val granted = result.count { it.value }
         toast("$granted of ${result.size} requested permissions granted.")
     }
+    @SuppressLint("NewApi")
+    private fun isDxrDefaultAssistant(): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return false
+        return getSystemService(RoleManager::class.java)?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true
+    }
+
     private val assistantRoleRequest = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-        val manager = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) getSystemService(RoleManager::class.java) else null
-        toast(if (manager?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true)
+        toast(if (isDxrDefaultAssistant())
             "DARK X AI is now the default assistant." else "Default assistant was not changed.")
     }
     private fun requestedDevicePermissions(): Array<String> = buildList {
@@ -1314,7 +1320,7 @@ class MainActivity : ComponentActivity() {
             toast("This Android version does not expose the default assistant role.")
             return
         }
-        if (manager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+        if (isDxrDefaultAssistant()) {
             toast("DARK X AI is already the default assistant.")
             return
         }
