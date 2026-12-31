@@ -10,7 +10,7 @@ npm test
 npm start
 ```
 
-Open `http://127.0.0.1:8080`. The start command builds the website and runs a
+Open `http://localhost:8080`. The start command builds the website and runs a
 loopback-only static server. Run `npm run build` to create `dist/` for Pages.
 
 ## Configure Firebase
@@ -20,8 +20,8 @@ loopback-only static server. Run `npm run build` to create `dist/` for Pages.
 2. Enable Google and Email/Password in Authentication.
 3. Add the development hostname and intended website domain to Authentication
    authorized domains.
-4. Copy `.env.example` to `.env` and fill in the public web app settings from
-   Firebase Console. The project ID and auth domain must match that app.
+4. Copy `.env.example` to `.env` and fill in the public web API key from
+   Firebase Console. The staging project ID and auth domain must match that app.
 5. Create a Firestore database and review `firestore.rules` with the project
    owner before applying them to the intended environment.
 6. Set `DXR_SECURE_API_BASE` to the HTTPS URL of an approved isolated gateway.

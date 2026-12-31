@@ -15,8 +15,13 @@ const firebaseConfig = {
   apiKey: env.DXR_FIREBASE_API_KEY || defaults.firebaseConfig.apiKey,
   authDomain: env.DXR_FIREBASE_AUTH_DOMAIN || defaults.firebaseConfig.authDomain,
   projectId: env.DXR_FIREBASE_PROJECT_ID || defaults.firebaseConfig.projectId,
+  storageBucket: env.DXR_FIREBASE_STORAGE_BUCKET || defaults.firebaseConfig.storageBucket,
+  messagingSenderId: env.DXR_FIREBASE_MESSAGING_SENDER_ID || defaults.firebaseConfig.messagingSenderId,
   appId: env.DXR_FIREBASE_APP_ID || defaults.firebaseConfig.appId
 };
+if (firebaseConfig.projectId === "dark-x-ai-666") {
+  throw new Error("This branch must use the staging Firebase project.");
+}
 const secureApiBase = (env.DXR_SECURE_API_BASE || defaults.secureApiBase).replace(/\/$/, "");
 if (secureApiBase && new URL(secureApiBase).protocol !== "https:" &&
     !/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(secureApiBase)) {

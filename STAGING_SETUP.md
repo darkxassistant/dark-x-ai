@@ -1,64 +1,67 @@
 # Isolated staging setup
 
-No staging services have been provisioned by this change. Use a new Firebase
-project and the separate `dxr-gateway-staging` Worker. Keep the production Pages
-project, `dxr-api` Worker, and production Firebase project unchanged.
+The staging Firebase project is `dark-x-ai-staging-666`. The Firebase Console
+showed Google and Email/Password enabled, a Google web client ID present, and
+these authorized domains
 
-## Firebase
+- `localhost`
+- `dark-x-ai-staging-666.firebaseapp.com`
+- `dark-x-ai-staging-666.web.app`
 
-1. Sign in to Firebase Console with an account authorized to create a project,
-   or provide an existing dedicated staging project and access to it.
-2. Enable Google and Email/Password Authentication, create Firestore, and add
-   only the approved staging website hostname and local development hosts to
-   Authentication authorized domains.
-3. Register a web app and an Android app with package
-   `com.darkxassistant.dxr.staging`. Register the debug signing SHA-1 and
-   SHA-256 for Google sign-in. Obtain the web OAuth client ID for Android.
-4. Review and publish `firestore.rules` to the staging project only. Confirm
-   the selected project before any command or console action.
-5. Put public web settings in an ignored `.env` and Android settings in
-   `android/local.properties` as described in the setup guides. Never put
-   provider secrets in either client.
+The console check did not perform a sign-in. The staging Firestore database in
+`asia-south1` was reported by the project owner. The deployed rules have not
+been inspected or changed.
 
-## Cloudflare
+## Web
 
-Set these non-secret environment variables in the build environment before
-building the Worker.
+The source defaults contain the public staging app identifiers. Supply the
+Firebase web API key through `DXR_FIREBASE_API_KEY` in an ignored local
+`.env` or the build environment. Copy `.env.example` for the remaining
+settings. Firebase web API keys are included in browser builds by design.
+Restrict the key appropriately in Google Cloud and never use provider secrets
+in client configuration.
 
-```text
-DXR_STAGING_FIREBASE_PROJECT_ID=your-staging-project-id
-DXR_STAGING_ALLOWED_ORIGINS=https://your-staging-site.example,http://localhost:8080
-DXR_STAGING_RATE_LIMIT_NAMESPACE=your-unique-numeric-namespace
-```
+Run `npm ci`, `npm test`, and `npm start`. Use
+`http://localhost:8080` for Google sign-in. The separate gateway URL must be
+set in `DXR_SECURE_API_BASE` before authenticated chat can work. A hosted
+staging hostname must be added to authorized domains if it is not already
+listed. No hosting or gateway deployment is performed here.
 
-Choose a rate-limit namespace unused by other bindings in the account. The
-configuration rejects the known production Firebase project and production
-Pages origin. Review all values and the generated configuration before
-deployment. Paid models remain disabled.
+## Android
 
-Set `OPENROUTER_API_KEY` as a secret on the staging Worker using Cloudflare's
-protected secret interface. For search, set `DXR_ENABLE_SEARCH=true` when
-building and add the staging `BRAVE_SEARCH_API_KEY` secret. Use separate
-staging credentials with provider spending limits. Do not share secret values
-in chat or commit them.
+Register the Android app as `com.darkxassistant.dxr.staging` in the staging
+Firebase project. This is the debug variant's application ID, verified from
+the built APK. The release variant uses a different ID and is outside this
+staging setup.
 
-After the staging Firebase project and credentials are available, deploy only
-the separately named staging Worker through the project's Cloudflare CLI
-workflow. Record its actual URL and set `DXR_SECURE_API_BASE` in the clients.
-Use a separately hosted staging website or the local website. Never attach
-this branch to the production Pages project.
+Register SHA-1 and SHA-256 fingerprints for the actual debug signing key with
+`gradlew.bat signingReport` from `android/`. Download the staging
+`google-services.json` after registration if needed. The current app initializes
+Firebase manually and does not require that file or the Google Services
+Gradle plugin. Copy the Android app ID, public API key, project ID, and web
+OAuth client ID into the ignored `android/local.properties` as described in
+[ANDROID_SETUP.md](ANDROID_SETUP.md). Use the web OAuth client ID for
+`DXR_FIREBASE_WEB_CLIENT_ID`. Supply the approved staging gateway URL.
 
-## Local runtime and verification
+## Firestore rules
 
-From `backend/`, run `npm ci`, `npm test`, `npm run test:runtime`, and
-`npm run build`. The direct Miniflare runner avoids the local Vite inspector
-WebSocket issue. Run `npm run dev:local` for a loopback gateway on port 8787.
-It loads the staging variables and optional secrets from an ignored
-`backend/.dev.vars` or the process environment. Without a staging project ID
-authenticated requests fail closed. Restart after source or settings changes.
+`firestore.rules` permits chat access only to the authenticated owner and
+denies all other document paths. The local emulator tests exercise owner,
+other-user, anonymous and invalid-write cases. `.firebaserc` defines only the
+explicit `staging` alias. Rules are prepared in source and have not been
+published. Review them and obtain permission before publishing to the staging
+project only. Confirm the project ID before any operation.
 
-Use two test accounts and a web and Android client to verify isolation,
-cross-device history, Google/email sign-in, free chat, search, attachments,
-and voice. Check rate limiting and rejected tokens. Device speech and Google
-sign-in require real platform services. Emulator and mock checks do not verify
-those live services.
+## Gateway
+
+The separate `dxr-gateway-staging` configuration requires
+`DXR_STAGING_FIREBASE_PROJECT_ID`, `DXR_STAGING_ALLOWED_ORIGINS`, and an
+unused numeric `DXR_STAGING_RATE_LIMIT_NAMESPACE`. Use the staging project
+ID and exact approved origins. Set `OPENROUTER_API_KEY` through the Worker
+secret interface. Search additionally requires `DXR_ENABLE_SEARCH=true` and
+the `BRAVE_SEARCH_API_KEY` secret. Paid models remain disabled.
+
+Run `npm ci`, `npm test`, `npm run test:runtime`, and `npm run build` in
+`backend/` for local checks. Any staging deployment requires explicit
+permission. Keep the production Pages project, Worker, and Firebase project
+unchanged.

@@ -1,10 +1,12 @@
-// Firebase web configuration is public. Fill these values from your Firebase
-// project settings. Never put service-account keys or provider secrets here.
+// Public staging app settings. Supply the web API key through the build
+// environment. Never put service-account keys or provider secrets here.
 export const firebaseConfig = {
   apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
+  authDomain: "dark-x-ai-staging-666.firebaseapp.com",
+  projectId: "dark-x-ai-staging-666",
+  storageBucket: "dark-x-ai-staging-666.firebasestorage.app",
+  messagingSenderId: "297868659200",
+  appId: "1:297868659200:web:409dfe2d5b67aa5dc366e5"
 };
 
 export const apiBase = "https://dxr-api.darkxassistant.workers.dev";

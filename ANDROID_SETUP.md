@@ -28,6 +28,9 @@ Use the **Android app ID** for `DXR_FIREBASE_ANDROID_APP_ID`. The OAuth client
 ID for Google sign-in is the web application client ID. These settings can also
 be supplied as environment variables during the build. Never include provider
 keys, service-account credentials, or signing keystores in source control.
+The current manual Firebase initialization does not require
+`google-services.json`. If you download it from the staging project, keep it
+local and use its Android app settings to populate the values above.
 
 4. Review and publish the owner-only Firestore rules to the approved Firebase
    environment when authorized.

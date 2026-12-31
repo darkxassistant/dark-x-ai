@@ -58,7 +58,14 @@ assert.equal((await refreshed.json()).fields.title.stringValue, "Updated on seco
 assert.equal((await documentRequest("GET", other.idToken)).status, 403);
 assert.equal((await documentRequest("PATCH", other.idToken, fields)).status, 403);
 assert.equal((await documentRequest("GET")).status, 403);
+assert.equal((await documentRequest("PATCH", undefined, fields)).status, 403);
 assert.equal((await documentRequest("PATCH", login.idToken, {
   ...fields, title: { stringValue: "" }
+})).status, 403);
+assert.equal((await documentRequest("PATCH", login.idToken, {
+  ...fields, public: { booleanValue: true }
+})).status, 403);
+assert.equal((await documentRequest("PATCH", login.idToken, {
+  ...fields, updatedAt: { integerValue: "-1" }
 })).status, 403);
 console.log("Local Firebase email authentication and Firestore ownership checks passed.");
