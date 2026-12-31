@@ -295,3 +295,17 @@ html[data-theme="light"] .composer { border-color:var(--line); }
 #voice-crystal[data-state="speaking"] .crystal-orbit { animation-duration:1.4s; }
 #voice-crystal[data-state="speaking"] ~ .voice-wave { opacity:1; animation-duration:.32s; }
 #voice-crystal[data-state="completed"] { animation-duration:7s; }
+
+
+/* High-contrast light theme refinements */
+html[data-theme="light"] .model-option-logo img { filter: none; }
+html[data-theme="light"] .model-option-logo { background: #ffffff; border: 1px solid #d6dfef; }
+html[data-theme="light"] .model-option-copy small,
+html[data-theme="light"] .settings-section-title small,
+html[data-theme="light"] .settings-control small,
+html[data-theme="light"] .settings-info small { color: #40516d; }
+html[data-theme="light"] .settings-control { background: #ffffff; border-color: #c7d3e6; }
+html[data-theme="light"] .settings-info { background: #edf2fb; border-color: #c7d3e6; }
+html[data-theme="light"] .dialog input,
+html[data-theme="light"] .history-search,
+html[data-theme="light"] .dialog select { color: #17213a; background: #ffffff; border-color: #bfcde2; }
