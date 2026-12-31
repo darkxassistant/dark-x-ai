@@ -36,25 +36,25 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
         val body = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(12), dp(8), dp(12), dp(20))
+            setPadding(dp(16), dp(8), dp(16), dp(18))
             setBackgroundColor(Color.TRANSPARENT)
         }
         val orb = VoiceOrb(activity)
-        val orbHeight = if (activity.resources.configuration.screenHeightDp < 500) 170 else 245
-        body.addView(orb, LinearLayout.LayoutParams(-1, dp(orbHeight)))
+        val orbHeight = 116
+        body.addView(orb, LinearLayout.LayoutParams(dp(150), dp(orbHeight)))
         val title = TextView(activity).apply {
-            text = "DARK X AI"; textSize = 12f; gravity = Gravity.CENTER
+            text = "DARK X AI"; textSize = 10f; gravity = Gravity.CENTER
             setTextColor(0xff8da9d4.toInt()); letterSpacing = .22f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
         body.addView(title)
         val status = TextView(activity).apply {
-            text = "Ready when you are"; textSize = 20f; gravity = Gravity.CENTER
-            setTextColor(0xffedf2ff.toInt()); setPadding(0, dp(8), 0, dp(6))
+            text = "Ready when you are"; textSize = 16f; gravity = Gravity.CENTER
+            setTextColor(0xffedf2ff.toInt()); setPadding(0, dp(2), 0, dp(3))
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         body.addView(status)
-        val actions = LinearLayout(activity).apply { gravity = Gravity.CENTER; setPadding(0, dp(18), 0, 0) }
+        val actions = LinearLayout(activity).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
         fun action(label: String, click: () -> Unit) = Button(activity).apply {
             text = label; isAllCaps = false; setTextColor(0xffedf2ff.toInt())
             background = GradientDrawable().apply {
@@ -64,7 +64,7 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
             setOnClickListener { click() }
         }
         val cancel = action("Close") { window.dismiss() }
-        actions.addView(cancel, LinearLayout.LayoutParams(-2, dp(46)).apply { marginEnd = dp(10) })
+        actions.addView(cancel, LinearLayout.LayoutParams(-2, dp(40)).apply { marginEnd = dp(10) })
         lateinit var toggle: Button
         fun stop() {
             if (listening) {
@@ -112,18 +112,18 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
         toggle = action("Stop") {
             when { transcript.isNotBlank() -> { onText(transcript); window.dismiss() }; listening -> stop(); else -> start() }
         }
-        actions.addView(toggle, LinearLayout.LayoutParams(-2, dp(46)))
+        actions.addView(toggle, LinearLayout.LayoutParams(-2, dp(40)))
         body.addView(actions)
         window.setContentView(body)
         window.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            setDimAmount(.22f); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setGravity(Gravity.CENTER)
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            setDimAmount(.12f); addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setGravity(Gravity.BOTTOM)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
         }
         window.setOnDismissListener { close() }
         window.show()
-        window.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+        window.window?.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.WRAP_CONTENT)
         start()
     }
     fun close() {
