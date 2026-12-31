@@ -548,6 +548,7 @@ function startVoiceCapture() {
         $("voice-crystal").dataset.state = "idle";
         $("voice-mic").setAttribute("aria-label", "Start listening");
         $("voice-use").disabled = !voiceDraft.trim();
+        if (voiceDraft.trim()) $("voice-use").click();
       },
       error => { $("voice-status").textContent = "Microphone unavailable"; $("voice-transcript").textContent = error; $("voice-crystal").dataset.state = "idle"; }
     );
@@ -559,6 +560,16 @@ $("voice-mic").onclick = startVoiceCapture;
 $("voice-close").onclick = closeVoiceAssistant;
 $("voice-use").onclick = () => {
   if (!voiceDraft.trim()) return;
+  const wake = /^hey\\s+dark\\s+x\\s+ai\\b[,. ]*/i;
+  if (wake.test(voiceDraft.trim())) {
+    const command = voiceDraft.trim().replace(wake, "").trim();
+    if (!command) {
+      closeVoiceAssistant();
+      speak("Yes, I'm listening. How can I help?");
+      return;
+    }
+    voiceDraft = command;
+  }
   $("prompt").value += ($("prompt").value ? " " : "") + voiceDraft.trim();
   state.voiceReply = true;
   closeVoiceAssistant();
