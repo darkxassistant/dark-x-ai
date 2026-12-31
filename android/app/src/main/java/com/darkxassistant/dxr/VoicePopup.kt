@@ -92,7 +92,7 @@ class VoicePopup(private val activity: Activity, private val onText: (String) ->
                     override fun onResults(results: Bundle?) {
                         listening = false; orb.setListening(false); toggle.isEnabled = true
                         val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                        if (!text.isNullOrBlank()) { transcript = text; status.text = text; toggle.text = "Use text" }
+                        if (!text.isNullOrBlank()) { transcript = text; status.text = text; onText(text); window.dismiss() }
                         else { status.text = "No speech detected."; toggle.text = "Try again" }
                     }
                     override fun onPartialResults(partialResults: Bundle?) {
