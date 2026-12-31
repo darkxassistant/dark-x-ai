@@ -1183,7 +1183,7 @@ class MainActivity : ComponentActivity() {
     @Deprecated("Deprecated in AndroidX compatibility API; role request still returns through this callback")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 601) {
+        if (requestCode == 601 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
             val manager = getSystemService(RoleManager::class.java)
             if (manager?.isRoleHeld(RoleManager.ROLE_ASSISTANT) == true) {
                 toast("DARK X AI is now the default assistant.")
