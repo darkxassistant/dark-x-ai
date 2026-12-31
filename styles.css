@@ -251,3 +251,26 @@ html[data-theme="light"] .notice, html[data-theme="light"] .auth-message { color
 @keyframes wave-pulse { from { transform:scaleY(.35); opacity:.28 } to { transform:scaleY(1.15); opacity:.9 } }
 @media (max-width:600px) { .voice-stage { width:min(360px,100%); }.voice-close { right:14px; } }
 @media (prefers-reduced-motion:reduce) { .dual-wave-crystal,.crystal-orbit,.voice-wave { animation:none !important; } }
+
+/* Settings workspace */
+.settings-dialog { width:min(560px,calc(100% - 28px)); padding:24px; }
+.settings-kicker { margin:0 0 4px !important; color:var(--accent) !important; font-size:9px !important; font-weight:800; letter-spacing:.16em; }
+.settings-dialog .dialog-head { margin-bottom:18px; }
+.settings-dialog .dialog-head h2 { font-size:25px; }
+.settings-section { padding:15px 0; border-top:1px solid var(--line); }
+.settings-section-title { display:flex; align-items:center; gap:11px; margin-bottom:12px; }
+.settings-section-icon { width:34px; height:34px; display:grid; place-items:center; flex:none; border-radius:11px; color:var(--accent); background:var(--raised); font-size:17px; }
+.settings-section-title strong,.settings-section-title small { display:block; }
+.settings-section-title strong { color:var(--text); font-size:14px; }
+.settings-section-title small,.settings-control small,.settings-info small { display:block; margin-top:3px; color:var(--muted); font-size:11px; line-height:1.45; }
+.settings-control { display:flex !important; align-items:center; justify-content:space-between; gap:14px; margin:8px 0 !important; padding:11px 12px; border:1px solid var(--line); border-radius:12px; background:var(--bg); color:var(--text) !important; }
+.settings-control > span { color:var(--text); font-size:13px; }
+.settings-control select { width:auto; min-width:112px; max-width:45%; }
+.settings-control input[type="checkbox"] { width:18px; height:18px; accent-color:var(--accent); }
+.settings-control input[type="range"] { width:130px; accent-color:var(--accent); }
+.settings-range output { color:var(--accent); font-weight:700; }
+.settings-info { padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--raised); }
+.settings-info strong { color:var(--text); font-size:12px; }
+.settings-connection { padding:10px 12px; border-radius:10px; background:var(--bg); }
+html[data-theme="light"] .settings-info { background:#eef2fb; }
+@media(max-width:520px) { .settings-dialog { padding:18px; } .settings-control { align-items:flex-start; } .settings-control select { min-width:100px; } }
