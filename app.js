@@ -10,7 +10,7 @@ const $ = id => document.getElementById(id);
 const state = {
   user: null, service: null, chats: [], active: null, model: autoModel,
   models: new Map(), attachment: null, pending: null, loading: false,
-  search: false, signUp: false, recognition: null, accountVersion: 0
+  search: false, signUp: false, recognition: null, voiceReply: false, accountVersion: 0
 };
 const imageMemory = new WeakMap();
 let proposedModel = null;
@@ -328,10 +328,12 @@ async function generate(chat) {
     chat.messages = chat.messages.slice(-100);
     save(chat);
     if (result.fallback) notice("The selected free model failed. Auto Free provided the response.");
-    if ($("auto-speak").checked) {
+    if ($("auto-speak").checked || state.voiceReply) {
       try { speak(result.content); } catch (error) { notice(error.message); }
     }
+    state.voiceReply = false;
   } catch (error) {
+    state.voiceReply = false;
     if (state.pending !== controller) return;
     notice(error.name === "AbortError" ? "Request timed out." : error.message);
     $("notice").append(" ", action("Retry", () => generate(chat)));
@@ -543,7 +545,13 @@ function startVoiceCapture() {
 $("dictate").onclick = () => { voiceOverlay.hidden = false; document.body.classList.add("voice-open"); startVoiceCapture(); };
 $("voice-mic").onclick = startVoiceCapture;
 $("voice-close").onclick = closeVoiceAssistant;
-$("voice-use").onclick = () => { if (voiceDraft.trim()) { $("prompt").value += ($("prompt").value ? " " : "") + voiceDraft.trim(); $("prompt").focus(); } closeVoiceAssistant(); };
+$("voice-use").onclick = () => {
+  if (!voiceDraft.trim()) return;
+  $("prompt").value += ($("prompt").value ? " " : "") + voiceDraft.trim();
+  state.voiceReply = true;
+  closeVoiceAssistant();
+  $("composer").requestSubmit();
+};
 
 $("open-sidebar").onclick = () => {
   $("sidebar").classList.add("open"); $("scrim").hidden = false;
