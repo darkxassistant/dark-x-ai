@@ -71,7 +71,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .top-title strong, .top-title small { display: block; }
 .top-title strong { font-size: 15px; font-weight: 700; white-space: nowrap; }
 .top-title small { color: var(--muted); font-size: 11px; margin-top: 2px; }
-.model-control { display: flex; align-items: center; gap: 7px; padding: 0 10px; height: 40px; border: 1px solid var(--line); border-radius: 11px; background: var(--panel); color: var(--violet); min-width: 0; }
+.model-control { display: flex; align-items: center; gap: 7px; padding: 0 12px; height: 42px; border: 1px solid #819fff66; border-radius: 13px; background: linear-gradient(125deg, #9dbdff20, #c6a6ff16 55%, #6f9dff12); color: #c6d7ff; min-width: 0; box-shadow: inset 0 1px 0 #ffffff20, 0 5px 22px #526ee51a; backdrop-filter: blur(18px) saturate(155%); -webkit-backdrop-filter: blur(18px) saturate(155%); }
 .model-control svg { width: 17px; height: 17px; }
 .model-control select { color: var(--text); background: transparent; border: 0; font-size: 13px; font-weight: 600; max-width: 210px; cursor: pointer; }
 .model-control option, .model-control optgroup { background: var(--panel); color: var(--text); }
