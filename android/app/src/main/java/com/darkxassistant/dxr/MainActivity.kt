@@ -12,6 +12,7 @@ import android.provider.AlarmClock
 import android.provider.Settings
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.text.style.TypefaceSpan
@@ -109,6 +110,17 @@ class MainActivity : ComponentActivity() {
                 tts?.setPitch(0.75f + prefs.getInt("speechPitch", 5).coerceIn(0, 10) * 0.05f)
             }
         }
+        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                runOnUiThread { voicePopup?.setAssistantState("Speaking…", true) }
+            }
+            override fun onDone(utteranceId: String?) {
+                runOnUiThread { voicePopup?.setAssistantState("Ready", false) }
+            }
+            override fun onError(utteranceId: String?) {
+                runOnUiThread { voicePopup?.setAssistantState("Speech unavailable", false) }
+            }
+        })
         val configured = BuildConfig.DXR_FIREBASE_API_KEY.isNotBlank() &&
             BuildConfig.DXR_FIREBASE_ANDROID_APP_ID.isNotBlank() && BuildConfig.DXR_FIREBASE_PROJECT_ID.isNotBlank()
         if (configured) {
@@ -723,6 +735,7 @@ class MainActivity : ComponentActivity() {
         voicePopup?.close()
         voicePopup = VoicePopup(this) { words ->
             if (handleDeviceCommand(words)) return@VoicePopup
+            voicePopup?.setAssistantState("Thinking…", true)
             if (input.text.isNotEmpty() && !input.text.endsWith(" ")) input.append(" ")
             input.append(words)
             speakNextResponse = true
