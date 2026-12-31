@@ -737,7 +737,9 @@ class MainActivity : ComponentActivity() {
     /** Executes a small, explicit set of Android actions locally; unknown requests go to the AI model. */
     private fun handleDeviceCommand(raw: String): Boolean {
         val cleaned = raw.trim().replace(Regex("^(?i)(hey\\s+)?dark\\s+x\\s+ai[, ]*"), "").trim()
-        val text = cleaned.lowercase(java.util.Locale.ROOT)
+        val normalized = cleaned.replace('০', '0').replace('১', '1').replace('২', '2').replace('৩', '3')
+            .replace('৪', '4').replace('৫', '5').replace('৬', '6').replace('৭', '7').replace('৮', '8').replace('৯', '9')
+        val text = normalized.lowercase(java.util.Locale.ROOT)
         if (text.isBlank()) {
             if (raw.contains("dark x ai", ignoreCase = true)) {
                 speakLocal("Yes, I'm listening. How can I help?")
@@ -746,11 +748,11 @@ class MainActivity : ComponentActivity() {
             return false
         }
 
-        val timer = Regex("(?:set|start|create)?\\s*(?:a\\s*)?(?:timer\\s*(?:for\\s*)?)?(\\d+)\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?)\\s*(?:timer)?").find(text)
-        if (timer != null && ("timer" in text || text.startsWith("set ") || text.startsWith("start "))) {
+        val timer = Regex("(?:set|start|create|সেট করো|চালু করো)?\\s*(?:a\\s*)?(?:timer|টাইমার)?\\s*(?:for|এর জন্য|জন্য)?\\s*(\\d+)\\s*(seconds?|secs?|minutes?|mins?|hours?|hrs?|সেকেন্ড|মিনিট|ঘণ্টা|ঘন্টা)(?:ের)?\\s*(?:timer|টাইমার)?").find(text)
+        if (timer != null && ("timer" in text || "টাইমার" in text || text.startsWith("set ") || text.startsWith("start "))) {
             val amount = timer.groupValues[1].toLongOrNull() ?: return false
             val unit = timer.groupValues[2]
-            val seconds = (amount * when { unit.startsWith("hour") || unit.startsWith("hr") -> 3600; unit.startsWith("min") -> 60; else -> 1 }).coerceAtMost(86400).toInt()
+            val seconds = (amount * when { unit.startsWith("hour") || unit.startsWith("hr") || unit.startsWith("ঘণ্টা") || unit.startsWith("ঘন্টা") -> 3600; unit.startsWith("min") || unit.startsWith("মিনিট") -> 60; else -> 1 }).coerceAtMost(86400).toInt()
             return try {
                 startActivity(Intent(AlarmClock.ACTION_SET_TIMER).apply {
                     putExtra(AlarmClock.EXTRA_LENGTH, seconds)
@@ -763,18 +765,18 @@ class MainActivity : ComponentActivity() {
         }
 
         val number = Regex("(\\+?\\d[\\d\\s-]{5,}\\d)").find(cleaned)?.value?.replace(Regex("[\\s-]"), "")
-        if (text.startsWith("call ") && number != null) {
+        if ((text.startsWith("call ") || text.startsWith("কল ")) && number != null) {
             return try { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))); speakLocal("Opening the phone dialer."); true }
             catch (_: Exception) { speakLocal("Could not open the phone dialer."); true }
         }
-        if ((text.startsWith("text ") || text.startsWith("message ")) && number != null) {
+        if ((text.startsWith("text ") || text.startsWith("message ") || text.startsWith("মেসেজ ")) && number != null) {
             return try { startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$number"))); speakLocal("Opening messages."); true }
             catch (_: Exception) { speakLocal("Could not open messages."); true }
         }
 
         val app = when {
-            "whatsapp" in text -> "com.whatsapp"
-            "youtube" in text -> "com.google.android.youtube"
+            ("whatsapp" in text || "হোয়াটসঅ্যাপ" in text || "হোয়াটসঅ্যাপ" in text) -> "com.whatsapp"
+            ("youtube" in text || "ইউটিউব" in text) -> "com.google.android.youtube"
             "chrome" in text -> "com.android.chrome"
             "facebook" in text -> "com.facebook.katana"
             "instagram" in text -> "com.instagram.android"
@@ -782,16 +784,16 @@ class MainActivity : ComponentActivity() {
             "gallery" in text || "photos" in text -> "com.google.android.apps.photos"
             else -> null
         }
-        if (text.startsWith("open ") || text.startsWith("launch ")) {
+        if (text.startsWith("open ") || text.startsWith("launch ") || text.startsWith("ওপেন ") || text.startsWith("খুলো") || text.startsWith("চালু করো")) {
             return try {
                 when {
-                    "wifi" in text || "wi-fi" in text -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
-                    "bluetooth" in text -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
-                    "settings" in text -> startActivity(Intent(Settings.ACTION_SETTINGS))
-                    "camera" in text -> startActivity(Intent("android.media.action.IMAGE_CAPTURE"))
-                    "browser" in text || "website" in text -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
-                    "phone" in text || "dialer" in text -> startActivity(Intent(Intent.ACTION_DIAL))
-                    "messages" in text || "sms" in text -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING))
+                    "wifi" in text || "wi-fi" in text || "ওয়াই-ফাই" in text || "ওয়াই-ফাই" in text -> startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+                    "bluetooth" in text || "ব্লুটুথ" in text -> startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                    "settings" in text || "সেটিংস" in text -> startActivity(Intent(Settings.ACTION_SETTINGS))
+                    ("camera" in text || "ক্যামেরা" in text) -> startActivity(Intent("android.media.action.IMAGE_CAPTURE"))
+                    "browser" in text || "website" in text || "ব্রাউজার" in text -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com")))
+                    "phone" in text || "dialer" in text || "ফোন" in text -> startActivity(Intent(Intent.ACTION_DIAL))
+                    "messages" in text || "sms" in text || "মেসেজ" in text -> startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MESSAGING))
                     app != null -> {
                         val launch = packageManager.getLaunchIntentForPackage(app)
                         if (launch == null) { speakLocal("That app is not installed."); return true }
