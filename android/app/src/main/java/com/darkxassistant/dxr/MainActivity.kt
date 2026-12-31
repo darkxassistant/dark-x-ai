@@ -1,6 +1,7 @@
 package com.darkxassistant.dxr
 
 import android.app.AlertDialog
+import android.app.role.RoleManager
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
@@ -100,7 +101,13 @@ class MainActivity : ComponentActivity() {
         PDFBoxResourceLoader.init(applicationContext)
         tts = TextToSpeech(this) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
-            if (ttsReady) tts?.language = java.util.Locale.getDefault()
+            if (ttsReady) {
+                val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+                val language = prefs.getInt("speechLanguage", 0)
+                tts?.language = when (language) { 1 -> java.util.Locale("bn", "BD"); 2 -> java.util.Locale.US; else -> java.util.Locale.getDefault() }
+                tts?.setSpeechRate(0.75f + prefs.getInt("speechRate", 5).coerceIn(0, 10) * 0.05f)
+                tts?.setPitch(0.75f + prefs.getInt("speechPitch", 5).coerceIn(0, 10) * 0.05f)
+            }
         }
         val configured = BuildConfig.DXR_FIREBASE_API_KEY.isNotBlank() &&
             BuildConfig.DXR_FIREBASE_ANDROID_APP_ID.isNotBlank() && BuildConfig.DXR_FIREBASE_PROJECT_ID.isNotBlank()
@@ -1052,12 +1059,37 @@ class MainActivity : ComponentActivity() {
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
+        content.addView(label("Voice pitch", 12f).apply { setTextColor(muted) })
+        val pitch = SeekBar(this).apply {
+            max = 10; progress = prefs.getInt("speechPitch", 5).coerceIn(0, 10)
+            progressTintList = android.content.res.ColorStateList.valueOf(accent)
+            thumbTintList = android.content.res.ColorStateList.valueOf(accent)
+        }
+        content.addView(pitch)
+        pitch.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) prefs.edit().putInt("speechPitch", progress).apply()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        content.addView(button("Manage installed / offline voice data") {
+            try { startActivity(Intent(Settings.ACTION_TTS_SETTINGS)) }
+            catch (_: Exception) { toast("Text-to-speech settings are unavailable.") }
+        }, marginParams(-1, -2, top = 6))
         content.addView(label("Wake phrase: Hey DARK X AI", 13f).apply {
             setTextColor(fg); setPadding(0, dp(10), 0, dp(2))
         })
         content.addView(label("Wake-word listening is not enabled yet. Microphone button starts voice input.", 11f).apply {
             setTextColor(muted)
         })
+        section("Assistant & device access", "Connect DARK X AI to Android system features")
+        content.addView(button("Set as default digital assistant") { requestDefaultAssistant() }, marginParams(-1, -2, bottom = 6))
+        content.addView(button("App permissions") {
+            try { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + packageName))) }
+            catch (_: Exception) { toast("Could not open app permissions.") }
+        }, marginParams(-1, -2, bottom = 6))
+        content.addView(label("Available voice actions: open supported apps, open Wi‑Fi/Bluetooth/Settings, start a timer in Clock, open the dialer, and compose an SMS. Deeper in-app control depends on Android permissions and supported app integrations.", 11f).apply { setTextColor(muted) })
         section("Services", "Manage model and gateway connection")
         content.addView(button("Staging gateway") { gatewayDialog() }, marginParams(-1, -2, bottom = 6))
         content.addView(button("AI models") { modelDialog() }, marginParams(-1, -2, bottom = 6))
@@ -1066,6 +1098,20 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this).setTitle("Settings").setView(scroll)
             .setNegativeButton("Close", null).show()
     }
+    private fun requestDefaultAssistant() {
+        val manager = getSystemService(RoleManager::class.java)
+        if (manager == null || !manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+            toast("This Android version does not expose the default assistant role.")
+            return
+        }
+        if (manager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+            toast("DARK X AI is already the default assistant.")
+            return
+        }
+        try { startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), 601) }
+        catch (_: Exception) { toast("Could not open the default assistant request.") }
+    }
+
     override fun onDestroy() {
         voicePopup?.close()
         tts?.stop(); tts?.shutdown(); job?.cancel()
